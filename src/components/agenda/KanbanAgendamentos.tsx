@@ -10,9 +10,10 @@ import { cn } from "@/lib/utils";
 
 interface Props {
   agendamentos: Agendamento[];
+  onClickAgendamento?: (ag: Agendamento) => void;
 }
 
-export function KanbanAgendamentos({ agendamentos }: Props) {
+export function KanbanAgendamentos({ agendamentos, onClickAgendamento }: Props) {
   const mover = useMoverKanban();
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
@@ -65,6 +66,7 @@ export function KanbanAgendamentos({ agendamentos }: Props) {
                       arrastando={draggingId === ag.id}
                       onDragStart={handleDragStart}
                       onDragEnd={handleDragEnd}
+                      onClick={onClickAgendamento}
                     />
                   ))
                 )}
@@ -82,15 +84,21 @@ function KanbanCard({
   arrastando,
   onDragStart,
   onDragEnd,
+  onClick,
 }: {
   agendamento: Agendamento;
   arrastando: boolean;
   onDragStart: (e: React.DragEvent, id: string) => void;
   onDragEnd: () => void;
+  onClick?: (ag: Agendamento) => void;
 }) {
   const tipoCfg = TIPO_CONFIG[agendamento.tipo];
   return (
     <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onClick?.(agendamento)}
+      onKeyDown={(e) => { if (e.key === "Enter") onClick?.(agendamento); }}
       draggable
       onDragStart={(e) => onDragStart(e, agendamento.id)}
       onDragEnd={onDragEnd}

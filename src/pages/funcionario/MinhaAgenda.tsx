@@ -41,9 +41,9 @@ const MinhaAgenda = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { data: agDia } = useAgendaDia(dataReferencia, user?.id);
-  const { data: agSemana } = useAgendaSemana(dataReferencia, user?.id);
-  const { data: agMes } = useAgendaMes(dataReferencia, user?.id);
+  const { data: agDia } = useAgendaDia(dataReferencia, user?.id, true);
+  const { data: agSemana } = useAgendaSemana(dataReferencia, user?.id, true);
+  const { data: agMes } = useAgendaMes(dataReferencia, user?.id, true);
   const agendamentos = (view === "dia" ? agDia : view === "semana" ? agSemana : agMes) ?? [];
 
   // Kanban não navega por período nem filtra por funcionária — mostra todos os

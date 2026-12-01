@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { SEO } from "@/components/SEO";
 import { ScrollText } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLeads } from "@/hooks/useLeads";
 import { useAcervo } from "@/hooks/useAcervo";
 import { ContratosTab } from "@/components/comercial/ContratosTab";
@@ -10,9 +11,10 @@ import { ContratosTab } from "@/components/comercial/ContratosTab";
 const ComercialContratos = () => {
   const {
     leads, contratos,
-    gerarContratoDireto, updateContratoStatus, assinarContrato, gerarLinkAssinatura,
+    gerarContratoDireto, updateContratoStatus, excluirContrato, assinarContrato, gerarLinkAssinatura,
   } = useLeads();
   const { vestidos } = useAcervo();
+  const { user } = useAuth();
   const location = useLocation();
   const [autoOpenContratoId, setAutoOpenContratoId] = useState<string | null>(
     (location.state as { autoOpenContratoId?: string } | null)?.autoOpenContratoId ?? null
@@ -29,6 +31,7 @@ const ComercialContratos = () => {
           vestidos={vestidos}
           onGerarContratoDoLead={gerarContratoDireto}
           onUpdateStatus={updateContratoStatus}
+          onExcluir={user?.role === "admin" ? excluirContrato : undefined}
           onAssinar={assinarContrato}
           onGerarLink={gerarLinkAssinatura}
           autoOpenContratoId={autoOpenContratoId}

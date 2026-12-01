@@ -17,7 +17,10 @@ export function KanbanAgendamentos({ agendamentos, onClickAgendamento }: Props) 
   const mover = useMoverKanban();
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
-  const porStatus = (status: StatusAgendamento) => agendamentos.filter((ag) => ag.status === status);
+  // O Kanban acompanha só as visitas à loja; ajuste, prova, retirada e
+  // devolução são tratados na Logística.
+  const visitas = agendamentos.filter((ag) => ag.tipo === "visita");
+  const porStatus = (status: StatusAgendamento) => visitas.filter((ag) => ag.status === status);
 
   const handleDragStart = (e: React.DragEvent, id: string) => {
     e.dataTransfer.setData("agendamentoId", id);

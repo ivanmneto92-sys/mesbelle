@@ -113,6 +113,7 @@ export function useCriarVenda() {
               ? `Desconto aplicado: ${params.desconto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
               : undefined,
             dataEvento: params.dataEvento || undefined,
+            tipoNegocio,
           }),
         });
         return !error;

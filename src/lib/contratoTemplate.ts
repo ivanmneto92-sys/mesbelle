@@ -33,6 +33,9 @@ export interface DadosContrato {
   formaPagamento: string;
   observacoesPagamento?: string;
   dataEvento?: string; // YYYY-MM-DD
+  // Define qual dos dois modelos de contrato é gerado. Sem informar, usa o
+  // de Aluguel (peça pronta do acervo).
+  tipoNegocio?: "aluguel" | "primeiro_aluguel";
 }
 
 const fmtBRL = (v: number) =>
@@ -44,23 +47,44 @@ const fmtDataEvento = (iso?: string) => {
   return `${d}/${m}/${y}`;
 };
 
+// Dois modelos, conforme os PDFs oficiais da Més Belle: o de Primeiro Aluguel
+// (vestido sob medida) e o de Aluguel (peça do acervo). Só mudam a abertura,
+// a cláusula 1.1 e o rótulo do campo de pagamento; o restante é comum.
+function trechosDoModelo(tipo: DadosContrato["tipoNegocio"]) {
+  if (tipo === "primeiro_aluguel") {
+    return {
+      abertura: `Por este instrumento particular, a MES BELLE LTDA, com sede na Alameda Oscar Niemayer 360, SALA(801), Nova Lima, CEP: 34006056, inscrita no CNPJ sob o nº 60.499.719/0001-40, Inscrição Estadual MG nº 005208425.00-48, doravante denominada LOCADORA, e a LOCATÁRIA abaixo identificada, firmam o presente Contrato de Locação de Vestido(s) e/ou Acessório(s) por Prazo Determinado ("Contrato de Locação"), obrigando-se por si e seus sucessores aos termos e condições a seguir estipulados para toda e qualquer locação de produtos disponibilizados na loja física. Ao assinar este contrato, a LOCATÁRIA afirma concordar em cumprir com os termos e condições do presente Contrato de Locação.`,
+      rotuloEmail: "E-MAIL",
+      objeto: `1.1. O presente contrato tem como objeto a locação do seu vestido sob medida por prazo certo e determinado de vestido(s) e/ou acessório(s) de propriedade única e exclusiva da LOCADORA, disponibilizado(s) e selecionados pela LOCATÁRIA de acordo com a disponibilidade dos Produtos ("Locação"). São eles:`,
+      rotuloPagamento: "PAGAMENTO / OBSERVAÇÕES",
+    };
+  }
+  return {
+    abertura: `Por este instrumento particular a MES BELLE LTDA, com sede na Alameda Oscar Niemayer 360, SALA (801), Nova Lima, CEP: 34006056, inscrita no CNPJ sob o nº 60.499.719/0001-40 e Inscrição Estadual MG nº 005208425.00-48, doravante denominada LOCADORA, e a pessoa abaixo identificada, doravante denominada LOCATÁRIA, firmam o presente Contrato de Locação de Vestido(s) e/ou Acessório(s) por Prazo Determinado ("Contrato de Locação"), obrigando-se por si e seus sucessores aos termos e condições a seguir estipulados, para toda e qualquer locação de produtos disponibilizados na loja física. Ao assinar este contrato, a LOCATÁRIA afirma concordar em cumprir com os termos e condições do presente Contrato de Locação.`,
+    rotuloEmail: "EMAIL",
+    objeto: `1.1. O presente contrato tem como objeto a locação, por prazo certo e determinado, de vestido(s) e/ou acessório(s) de propriedade única e exclusiva da LOCADORA, disponibilizado(s) e selecionado(s) pela LOCATÁRIA de acordo com a disponibilidade dos Produtos ("Locação").`,
+    rotuloPagamento: "STATUS DO PAGAMENTO",
+  };
+}
+
 export function gerarTermosContrato(d: DadosContrato): string {
+  const m = trechosDoModelo(d.tipoNegocio);
   return `CONTRATO DE LOCAÇÃO DE ARTIGOS DO VESTUÁRIO
 
-Por este instrumento particular, a MES BELLE LTDA, com sede na Alameda Oscar Niemayer 360, SALA(801), Nova Lima, CEP: 34006056, inscrita no CNPJ sob o nº 60.499.719/0001-40, Inscrição Estadual MG nº 005208425.00-48, doravante denominada LOCADORA, e a LOCATÁRIA abaixo identificada, firmam o presente Contrato de Locação de Vestido(s) e/ou Acessório(s) por Prazo Determinado ("Contrato de Locação"), obrigando-se por si e seus sucessores aos termos e condições a seguir estipulados para toda e qualquer locação de produtos disponibilizados na loja física. Ao assinar este contrato, a LOCATÁRIA afirma concordar em cumprir com os termos e condições do presente Contrato de Locação.
+${m.abertura}
 
 NOME DA LOCATÁRIA: ${d.nomeLocataria}
 CPF: ${d.cpf}
 CELULAR: ${d.celular}
-E-MAIL: ${d.email}
+${m.rotuloEmail}: ${d.email}
 
 Cláusula 1ª – Objeto
-1.1. O presente contrato tem como objeto a locação, por prazo certo e determinado, de vestido(s) e/ou acessório(s) de propriedade única e exclusiva da LOCADORA, disponibilizado(s) e selecionado(s) pela LOCATÁRIA de acordo com a disponibilidade dos Produtos ("Locação"). São eles:
+${m.objeto}
 
 PRODUTO(S) / DESCRIÇÃO: ${d.produtoDescricao}
 VALOR DA LOCAÇÃO: ${fmtBRL(d.valorLocacao)}
 FORMA DE PAGAMENTO: ${d.formaPagamento}
-PAGAMENTO / OBSERVAÇÕES: ${d.observacoesPagamento?.trim() || "—"}
+${m.rotuloPagamento}: ${d.observacoesPagamento?.trim() || "—"}
 
 Cláusula 2ª – Valor e Forma de Pagamento da Locação
 2.1. O valor da primeira Locação é previamente informado à LOCATÁRIA no ato da contratação de acordo com o valor do primeiro aluguel do(s) Produto(s), o prazo da Locação, o local de entrega e a forma de devolução do(s) Produto(s), sendo de responsabilidade única e exclusiva da LOCATÁRIA a escolha do(s) Produto(s), o prazo de Locação, o local de entrega e a forma de devolução do(s) Produto(s) locado(s), cujo custo do respectivo frete de entrega e/ou devolução poderá ser acrescido ao valor da Locação.

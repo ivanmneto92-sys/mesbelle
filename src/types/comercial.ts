@@ -75,6 +75,7 @@ export interface Negocio {
   dataEvento: string;
   criadoEm: string;
   vendedorId?: string | null;
+  tipoNegocio?: "aluguel" | "primeiro_aluguel";
 }
 
 // === Contrato ===

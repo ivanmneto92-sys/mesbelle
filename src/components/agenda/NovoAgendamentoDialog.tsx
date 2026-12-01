@@ -27,6 +27,9 @@ const OPCOES_HORARIO = Array.from({ length: 48 }, (_, i) => {
   return `${h}:${m}`;
 });
 
+// Mesmas opções do cadastro de lead (NewLeadModal).
+const TIPOS_EVENTO = ["Casamento", "Formatura", "Gala", "Debutante", "Festa", "Outro"];
+
 function arredondarParaMeiaHora(data: Date): Date {
   const arredondada = new Date(data);
   const minutos = arredondada.getMinutes();
@@ -85,6 +88,11 @@ export function NovoAgendamentoDialog({
   const [dataPopoverAberto, setDataPopoverAberto] = useState(false);
   const [vestidoId, setVestidoId] = useState<string | null>(null);
   const [vestidoPopoverAberto, setVestidoPopoverAberto] = useState(false);
+  // Dados do lead criado junto com o agendamento (cliente novo)
+  const [cpf, setCpf] = useState("");
+  const [endereco, setEndereco] = useState("");
+  const [tipoEvento, setTipoEvento] = useState("");
+  const [dataEvento, setDataEvento] = useState("");
 
   useEffect(() => {
     if (agendamentoEditar) {
@@ -109,10 +117,23 @@ export function NovoAgendamentoDialog({
       setObs("");
       setLeadId(null);
       setVestidoId(null);
+      setCpf("");
+      setEndereco("");
+      setTipoEvento("");
+      setDataEvento("");
     }
   }, [agendamentoEditar, dataHoraInicial, aberto, funcionariaIdFixo]);
 
-  const valido = cliente.trim().length > 0 && dataHora.length > 0 && Number.isFinite(duracao) && duracao > 0;
+  // Cliente novo = criação sem lead selecionado: o banco cria o lead junto, então
+  // os dados mínimos do lead (nome, telefone, tipo e data do evento) são
+  // obrigatórios. Ao editar ou escolher um lead existente, não se exige de novo.
+  const criaLeadNovo = !modoEditar && !leadId;
+  const valido =
+    cliente.trim().length > 0 &&
+    dataHora.length > 0 &&
+    Number.isFinite(duracao) && duracao > 0 &&
+    (modoEditar || telefone.trim().length > 0) &&
+    (!criaLeadNovo || (tipoEvento.length > 0 && dataEvento.length > 0));
 
   // Guard síncrono contra duplo-clique/duplo-toque disparando duas
   // mutations antes do React re-renderizar o botão desabilitado (o
@@ -144,6 +165,12 @@ export function NovoAgendamentoDialog({
         observacoes: obs.trim() || undefined,
         leadId: leadId ?? undefined,
         vestidoId: vestidoId ?? undefined,
+        ...(criaLeadNovo && {
+          cpf: cpf.trim() || undefined,
+          endereco: endereco.trim() || undefined,
+          tipoEvento,
+          dataEvento,
+        }),
       };
       if (modoEditar) {
         await editar.mutateAsync({ id: agendamentoEditar.id, ...payload });
@@ -378,10 +405,42 @@ export function NovoAgendamentoDialog({
               <Input type="email" placeholder="ana@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Telefone</Label>
+              <Label>Telefone{modoEditar ? "" : " *"}</Label>
               <Input placeholder="(11) 99999-9999" value={telefone} onChange={(e) => setTelefone(e.target.value)} />
             </div>
           </div>
+
+          {criaLeadNovo && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>Tipo de evento *</Label>
+                  <Select value={tipoEvento} onValueChange={setTipoEvento}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TIPOS_EVENTO.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Data do evento *</Label>
+                  <Input type="date" value={dataEvento} onChange={(e) => setDataEvento(e.target.value)} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label>CPF</Label>
+                  <Input placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label>Endereço</Label>
+                  <Input value={endereco} onChange={(e) => setEndereco(e.target.value)} />
+                </div>
+              </div>
+            </>
+          )}
 
           {funcionarias && funcionarias.length > 0 && (
             <div className="space-y-1">

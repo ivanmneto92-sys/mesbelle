@@ -58,6 +58,11 @@ export interface NovoAgendamento {
   vestidoId?: string;
   funcionariaId?: string;
   observacoes?: string;
+  // Dados do lead criado junto (só usados quando nenhum lead foi selecionado)
+  cpf?: string;
+  endereco?: string;
+  tipoEvento?: string;
+  dataEvento?: string; // yyyy-MM-dd
 }
 
 export const TIPO_CONFIG: Record<

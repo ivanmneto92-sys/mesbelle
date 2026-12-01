@@ -10,6 +10,8 @@ import { CalendarioDia } from "@/components/agenda/CalendarioDia";
 import { CalendarioSemana } from "@/components/agenda/CalendarioSemana";
 import { CalendarioMes } from "@/components/agenda/CalendarioMes";
 import { KanbanAgendamentos } from "@/components/agenda/KanbanAgendamentos";
+import { FiltroPeriodoKanban } from "@/components/agenda/FiltroPeriodoKanban";
+import type { DateRange } from "react-day-picker";
 import { NovoAgendamentoDialog } from "@/components/agenda/NovoAgendamentoDialog";
 import { useAgendaDia, useAgendaSemana, useAgendaMes, useAgendaKanban } from "@/hooks/useAgenda";
 import { useAuth } from "@/contexts/AuthContext";
@@ -26,6 +28,7 @@ const MinhaAgenda = () => {
   const [dataReferencia, setDataReferencia] = useState(new Date());
   const [dialogAberto, setDialogAberto] = useState(false);
   const [buscaKanban, setBuscaKanban] = useState("");
+  const [periodoKanban, setPeriodoKanban] = useState<DateRange | undefined>();
   const [dataHoraSelecionada, setDataHoraSelecionada] = useState<Date | undefined>();
   const [agendamentoEditar, setAgendamentoEditar] = useState<Agendamento | undefined>();
 
@@ -49,7 +52,7 @@ const MinhaAgenda = () => {
   // Kanban não navega por período nem filtra por funcionária — mostra todos os
   // agendamentos acessíveis (a RLS já decide o que cada papel pode ver), numa
   // janela ampla fixa (90 dias atrás até 90 dias à frente).
-  const { data: agKanban } = useAgendaKanban();
+  const { data: agKanban } = useAgendaKanban(periodoKanban);
 
   // Busca por nome do lead (ignora acento/caixa) ou pelos últimos dígitos do
   // telefone cadastrado — útil quando o Kanban acumula muitos cartões.
@@ -169,15 +172,18 @@ const MinhaAgenda = () => {
           )}
 
           {modo === "kanban" && (
-            <div className="relative w-56">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                value={buscaKanban}
-                onChange={(e) => setBuscaKanban(e.target.value)}
-                placeholder="Buscar por nome ou telefone"
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
+            <>
+              <div className="relative w-56">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  value={buscaKanban}
+                  onChange={(e) => setBuscaKanban(e.target.value)}
+                  placeholder="Buscar por nome ou telefone"
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+              <FiltroPeriodoKanban value={periodoKanban} onChange={setPeriodoKanban} />
+            </>
           )}
 
           <Button
@@ -197,7 +203,7 @@ const MinhaAgenda = () => {
         <div className="flex-1 overflow-hidden">
           {modo === "kanban" ? (
             <div className="p-4 overflow-auto h-full">
-              <KanbanAgendamentos agendamentos={agKanbanFiltrado} />
+              <KanbanAgendamentos agendamentos={agKanbanFiltrado} onClickAgendamento={handleClickAgendamento} />
             </div>
           ) : (
             <>

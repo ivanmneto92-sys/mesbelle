@@ -115,17 +115,23 @@ export function useAgendaMes(data: Date, funcionariaId?: string | null, incluirS
  * lhe é permitido (funcionário vê tudo para poder colaborar; um card sem
  * funcionaria_id atribuída não deve ficar invisível).
  */
-export function useAgendaKanban() {
+export function useAgendaKanban(periodo?: { from?: Date; to?: Date }) {
   // Ancorado no início do dia de hoje — se recalculássemos com `new Date()`
   // diretamente, a queryKey (que inclui os limites em ISO) mudaria a cada
   // render, e a query nunca "assentaria": toda vez que os dados chegassem, o
   // componente re-renderizaria, geraria uma chave nova (agora com milissegundos
   // diferentes) e a tela voltaria a mostrar vazia enquanto a nova busca corria.
   const inicioDeHoje = startOfDay(new Date()).getTime();
+  const periodoDe = periodo?.from ? startOfDay(periodo.from).getTime() : null;
+  const periodoAte = periodo?.from ? endOfDay(periodo.to ?? periodo.from).getTime() : null;
   const { dataInicio, dataFim } = useMemo(() => {
+    // Período escolhido no filtro de calendário: busca exatamente o intervalo.
+    if (periodoDe !== null && periodoAte !== null) {
+      return { dataInicio: new Date(periodoDe), dataFim: new Date(periodoAte) };
+    }
     const hoje = new Date(inicioDeHoje);
     return { dataInicio: subDays(hoje, 90), dataFim: addDays(hoje, 90) };
-  }, [inicioDeHoje]);
+  }, [inicioDeHoje, periodoDe, periodoAte]);
   return useAgenda(dataInicio, dataFim);
 }
 

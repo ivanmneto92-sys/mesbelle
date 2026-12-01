@@ -152,6 +152,10 @@ export function useCriarAgendamento() {
         p_vestido_id: payload.vestidoId ?? null,
         p_funcionaria_id: payload.funcionariaId ?? null,
         p_observacoes: payload.observacoes ?? null,
+        p_cpf: payload.cpf ?? null,
+        p_endereco: payload.endereco ?? null,
+        p_tipo_evento: payload.tipoEvento ?? null,
+        p_data_evento: payload.dataEvento ?? null,
       });
       if (error) throw error;
       return data;

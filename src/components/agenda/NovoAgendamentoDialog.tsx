@@ -125,15 +125,14 @@ export function NovoAgendamentoDialog({
   }, [agendamentoEditar, dataHoraInicial, aberto, funcionariaIdFixo]);
 
   // Cliente novo = criação sem lead selecionado: o banco cria o lead junto, então
-  // os dados mínimos do lead (nome, telefone, tipo e data do evento) são
+  // os dados mínimos do lead (nome e telefone) são
   // obrigatórios. Ao editar ou escolher um lead existente, não se exige de novo.
   const criaLeadNovo = !modoEditar && !leadId;
   const valido =
     cliente.trim().length > 0 &&
     dataHora.length > 0 &&
     Number.isFinite(duracao) && duracao > 0 &&
-    (modoEditar || telefone.trim().length > 0) &&
-    (!criaLeadNovo || (tipoEvento.length > 0 && dataEvento.length > 0));
+    (modoEditar || telefone.trim().length > 0);
 
   // Guard síncrono contra duplo-clique/duplo-toque disparando duas
   // mutations antes do React re-renderizar o botão desabilitado (o
@@ -414,7 +413,7 @@ export function NovoAgendamentoDialog({
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Tipo de evento *</Label>
+                  <Label>Tipo de evento</Label>
                   <Select value={tipoEvento} onValueChange={setTipoEvento}>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecione" />
@@ -425,7 +424,7 @@ export function NovoAgendamentoDialog({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Data do evento *</Label>
+                  <Label>Data do evento</Label>
                   <Input type="date" value={dataEvento} onChange={(e) => setDataEvento(e.target.value)} />
                 </div>
               </div>

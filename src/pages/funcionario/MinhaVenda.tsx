@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { SEO } from "@/components/SEO";
@@ -791,6 +791,29 @@ const ItemCarrinhoCard = ({
   onAtualizar: (campo: Partial<ItemCarrinho>) => void;
   onVerificarDisponibilidade: (retirada: string, devolucao: string) => void;
 }) => {
+  // % digitado fica em texto local pra permitir "12," / "12.5" no meio da
+  // digitação; ressincroniza quando o desconto muda pelo campo em R$.
+  const pctDoDesconto = (desconto: number) =>
+    item.valorOriginal > 0 ? Math.round((desconto / item.valorOriginal) * 10000) / 100 : 0;
+  const [pctTexto, setPctTexto] = useState(() => String(pctDoDesconto(item.desconto)));
+  useEffect(() => {
+    if (Math.abs(Number(pctTexto.replace(",", ".")) - pctDoDesconto(item.desconto)) > 0.01) {
+      setPctTexto(String(pctDoDesconto(item.desconto)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.desconto, item.valorOriginal]);
+
+  const handlePctChange = (texto: string) => {
+    setPctTexto(texto);
+    const pct = Math.max(0, Math.min(100, Number(texto.replace(",", ".")) || 0));
+    onAtualizar({ desconto: Math.round(item.valorOriginal * pct) / 100 });
+  };
+
+  const handleValorDescontoChange = (valor: number) => {
+    const desconto = Math.max(0, Math.min(item.valorOriginal, valor));
+    onAtualizar({ desconto });
+  };
+
   const handleDataChange = (campo: "dataRetirada" | "dataDevolucao", valor: string) => {
     onAtualizar({ [campo]: valor, disponivel: null });
     const nova = { ...item, [campo]: valor };
@@ -865,20 +888,23 @@ const ItemCarrinhoCard = ({
         <Label className="text-xs text-muted-foreground flex items-center gap-1 shrink-0">
           <Tag className="h-3 w-3" /> Desconto
         </Label>
-        <div className="relative w-24">
+        <div className="relative w-20">
           <Input
-            type="number"
-            min={0}
-            max={100}
-            step={1}
+            type="text"
+            inputMode="decimal"
             className="h-8 text-sm pr-7"
-            value={item.valorOriginal > 0 ? Math.round((item.desconto / item.valorOriginal) * 100) : 0}
-            onChange={(e) => {
-              const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-              onAtualizar({ desconto: Math.round(item.valorOriginal * (pct / 100)) });
-            }}
+            value={pctTexto}
+            onChange={(e) => handlePctChange(e.target.value.replace(/[^\d.,]/g, ""))}
           />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+        </div>
+        <span className="text-xs text-muted-foreground">ou</span>
+        <div className="w-32">
+          <CurrencyInput
+            className="h-8 text-sm"
+            value={item.desconto}
+            onChange={handleValorDescontoChange}
+          />
         </div>
         {item.desconto > 0 && (
           <span className="text-sm font-semibold text-primary">

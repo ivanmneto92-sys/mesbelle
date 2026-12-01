@@ -53,9 +53,17 @@ function mapRow(row: AgendamentoRow): Agendamento {
 // auth.users, que não é exposto pela API) — o nome da funcionária é
 // resolvido no componente a partir da lista de useFuncionarios (admin-only).
 
-export function useAgenda(dataInicio: Date, dataFim: Date, funcionariaId?: string | null) {
+export function useAgenda(
+  dataInicio: Date,
+  dataFim: Date,
+  funcionariaId?: string | null,
+  // A agenda é compartilhada entre as funcionárias: agendamentos sem
+  // funcionária atribuída (ex: importados do Google Agenda) devem aparecer
+  // para todas, e não sumir de "Minha Agenda" até alguém ser atribuída.
+  incluirSemFuncionaria = false,
+) {
   return useQuery({
-    queryKey: ["agenda", dataInicio.toISOString(), dataFim.toISOString(), funcionariaId ?? null],
+    queryKey: ["agenda", dataInicio.toISOString(), dataFim.toISOString(), funcionariaId ?? null, incluirSemFuncionaria],
     queryFn: async () => {
       let query = supabase
         .from("agendamentos")
@@ -65,7 +73,9 @@ export function useAgenda(dataInicio: Date, dataFim: Date, funcionariaId?: strin
         .order("data_hora", { ascending: true });
 
       if (funcionariaId) {
-        query = query.eq("funcionaria_id", funcionariaId);
+        query = incluirSemFuncionaria
+          ? query.or(`funcionaria_id.eq.${funcionariaId},funcionaria_id.is.null`)
+          : query.eq("funcionaria_id", funcionariaId);
       }
 
       const { data, error } = await query;
@@ -81,20 +91,21 @@ export function useAgenda(dataInicio: Date, dataFim: Date, funcionariaId?: strin
   });
 }
 
-export function useAgendaDia(data: Date, funcionariaId?: string | null) {
-  return useAgenda(startOfDay(data), endOfDay(data), funcionariaId);
+export function useAgendaDia(data: Date, funcionariaId?: string | null, incluirSemFuncionaria = false) {
+  return useAgenda(startOfDay(data), endOfDay(data), funcionariaId, incluirSemFuncionaria);
 }
 
-export function useAgendaSemana(data: Date, funcionariaId?: string | null) {
+export function useAgendaSemana(data: Date, funcionariaId?: string | null, incluirSemFuncionaria = false) {
   return useAgenda(
     startOfWeek(data, { weekStartsOn: 0 }),
     endOfWeek(data, { weekStartsOn: 0 }),
     funcionariaId,
+    incluirSemFuncionaria,
   );
 }
 
-export function useAgendaMes(data: Date, funcionariaId?: string | null) {
-  return useAgenda(startOfMonth(data), endOfMonth(data), funcionariaId);
+export function useAgendaMes(data: Date, funcionariaId?: string | null, incluirSemFuncionaria = false) {
+  return useAgenda(startOfMonth(data), endOfMonth(data), funcionariaId, incluirSemFuncionaria);
 }
 
 /**

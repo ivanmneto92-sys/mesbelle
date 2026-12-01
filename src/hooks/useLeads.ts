@@ -104,7 +104,7 @@ type NegocioRow = {
   id: string; cliente_id: string; cliente_nome: string; cliente_cpf: string; vestido_nome: string | null;
   cliente_telefone: string | null; cliente_email: string | null;
   valor_negociado: number; desconto: number; metodo_pagamento: string; status_negociacao: string;
-  data_evento: string; criado_em: string; vendedor_id: string | null;
+  data_evento: string; criado_em: string; vendedor_id: string | null; tipo_negocio?: string | null;
 };
 const rowToNegocio = (r: NegocioRow): Negocio => ({
   id: r.id, clienteId: r.cliente_id, clienteNome: r.cliente_nome, clienteCpf: r.cliente_cpf,
@@ -113,6 +113,7 @@ const rowToNegocio = (r: NegocioRow): Negocio => ({
   desconto: Number(r.desconto), metodoPagamento: r.metodo_pagamento,
   statusNegociacao: r.status_negociacao as StatusNegociacao,
   dataEvento: r.data_evento, criadoEm: r.criado_em, vendedorId: r.vendedor_id ?? null,
+  tipoNegocio: r.tipo_negocio === "primeiro_aluguel" ? "primeiro_aluguel" : "aluguel",
 });
 
 export function useLeads(range?: DateRange) {
@@ -383,6 +384,7 @@ export function useLeads(range?: DateRange) {
         formaPagamento: negocio.metodoPagamento || "—",
         observacoesPagamento: negocio.desconto > 0 ? `Desconto aplicado: ${negocio.desconto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : undefined,
         dataEvento: negocio.dataEvento,
+        tipoNegocio: negocio.tipoNegocio,
       }),
       vendedor_id: vendedorId,
     };

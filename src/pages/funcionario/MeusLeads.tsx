@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Users, FileSignature, Pencil } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Plus, Users, FileSignature, Pencil, Search, X } from "lucide-react";
 import { useMeusLeads } from "@/hooks/useMeusLeads";
 import { NewLeadModal } from "@/components/crm/NewLeadModal";
 import { ClienteDetailPanel } from "@/components/crm/ClienteDetailPanel";
@@ -29,6 +30,9 @@ const StatusFunilBadge = ({ status }: { status?: string | null }) => (
   </Badge>
 );
 
+const normalizar = (t: string) =>
+  t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
 const MeusLeads = () => {
   const { leads, addLead, updateLead, updateMedidas, getMedidas } = useMeusLeads();
   const [formOpen, setFormOpen] = useState(false);
@@ -39,6 +43,20 @@ const MeusLeads = () => {
     () => leads.find((l) => l.id === leadEditarId) ?? null,
     [leads, leadEditarId],
   );
+
+  const [busca, setBusca] = useState("");
+
+  // Busca por nome (sem acento/maiúsculas) ou telefone (só dígitos).
+  const leadsFiltrados = useMemo(() => {
+    const termo = normalizar(busca);
+    if (!termo) return leads;
+    const digitos = termo.replace(/\D/g, "");
+    return leads.filter(
+      (l) =>
+        normalizar(l.nome ?? "").includes(termo) ||
+        (digitos.length > 0 && (l.telefone ?? "").replace(/\D/g, "").includes(digitos)),
+    );
+  }, [leads, busca]);
 
   const novos = leads.filter((l) => l.statusFunil === "novo_lead").length;
   const fechados = leads.filter((l) => l.enviadoComercial).length;
@@ -60,6 +78,26 @@ const MeusLeads = () => {
           <Badge>{fechados} fechados</Badge>
         </div>
 
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar por nome ou telefone"
+            className="pl-9 pr-9"
+          />
+          {busca && (
+            <button
+              type="button"
+              onClick={() => setBusca("")}
+              aria-label="Limpar busca"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
         <Card className="shadow-sm">
           <CardContent className="p-0">
             <Table>
@@ -75,7 +113,7 @@ const MeusLeads = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leads.map((l) => (
+                {leadsFiltrados.map((l) => (
                   <TableRow key={l.id}>
                     <TableCell className="font-medium text-sm">{l.nome}</TableCell>
                     <TableCell className="text-sm">{l.telefone}</TableCell>
@@ -103,11 +141,17 @@ const MeusLeads = () => {
                     </TableCell>
                   </TableRow>
                 ))}
-                {leads.length === 0 && (
+                {leadsFiltrados.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
-                      Nenhum lead cadastrado ainda.{" "}
-                      <button className="underline" onClick={() => setFormOpen(true)}>Cadastrar agora</button>
+                      {leads.length === 0 ? (
+                        <>
+                          Nenhum lead cadastrado ainda.{" "}
+                          <button className="underline" onClick={() => setFormOpen(true)}>Cadastrar agora</button>
+                        </>
+                      ) : (
+                        "Nenhum lead encontrado para essa busca."
+                      )}
                     </TableCell>
                   </TableRow>
                 )}

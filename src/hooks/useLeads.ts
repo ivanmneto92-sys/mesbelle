@@ -493,6 +493,24 @@ export function useLeads(range?: DateRange) {
     }
   }, [contratos]);
 
+  // Só admin consegue (RLS). Contrato assinado nunca é excluído por aqui.
+  const excluirContrato = useCallback(async (contratoId: string): Promise<boolean> => {
+    const alvo = contratos.find((c) => c.id === contratoId);
+    if (!alvo) return false;
+    if (alvo.statusAssinatura === "assinado") {
+      toast.error("Contrato assinado não pode ser excluído.");
+      return false;
+    }
+    const { data, error } = await supabase.from("contratos").delete().eq("id", contratoId).select("id");
+    if (error || !data || data.length === 0) {
+      toast.error("Não foi possível excluir o contrato" + (error ? ": " + error.message : " (sem permissão)."));
+      return false;
+    }
+    setContratos((prev) => prev.filter((c) => c.id !== contratoId));
+    toast.success("Contrato excluído.");
+    return true;
+  }, [contratos]);
+
   const assinarContrato = useCallback(async (contratoId: string, assinaturaBase64: string) => {
     const dataAssinatura = new Date().toISOString();
     const userAgent = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null;
@@ -549,7 +567,7 @@ export function useLeads(range?: DateRange) {
   return {
     leads, addLead, updateLeadStatus, updateLead,
     medidas, updateMedidas, getMedidas,
-    contratos, addContrato, addContratoFromNegocio, gerarContratoDireto, updateContratoStatus, assinarContrato, gerarLinkAssinatura,
+    contratos, addContrato, addContratoFromNegocio, gerarContratoDireto, updateContratoStatus, excluirContrato, assinarContrato, gerarLinkAssinatura,
     negocios, enviarParaComercial, updateNegocio, aprovarFechamento,
     getLeadsByStatus,
   };

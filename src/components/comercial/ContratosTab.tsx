@@ -5,10 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Search, FileSignature, Eye, Printer, Link2, UserSearch } from "lucide-react";
+import { Plus, Search, FileSignature, Eye, Printer, Link2, UserSearch, Trash2 } from "lucide-react";
 import { Contrato, ContratoStatus, Lead, Negocio } from "@/types/comercial";
 import { Vestido } from "@/types/acervo";
 import { SignaturePad } from "./SignaturePad";
@@ -39,11 +40,13 @@ interface ContratosTabProps {
   onUpdateStatus: (contratoId: string, status: ContratoStatus) => void;
   onAssinar: (contratoId: string, assinaturaBase64: string) => boolean | Promise<boolean | undefined> | undefined;
   onGerarLink: (contratoId: string, validadeHoras: number) => Promise<string | null>;
+  // Só passado para admin: habilita o botão de excluir (contrato não assinado).
+  onExcluir?: (contratoId: string) => Promise<boolean>;
   autoOpenContratoId?: string | null;
   onAutoOpenHandled?: () => void;
 }
 
-export function ContratosTab({ contratos, negociosAprovados, leads, vestidos, onGerarContratoFromNegocio, onGerarContratoDoLead, onUpdateStatus, onAssinar, onGerarLink, autoOpenContratoId, onAutoOpenHandled }: ContratosTabProps) {
+export function ContratosTab({ contratos, negociosAprovados, leads, vestidos, onGerarContratoFromNegocio, onGerarContratoDoLead, onUpdateStatus, onAssinar, onGerarLink, onExcluir, autoOpenContratoId, onAutoOpenHandled }: ContratosTabProps) {
   const [busca, setBusca] = useState("");
   // "Máximo" por padrão — o filtro de período é opcional, não deve esconder
   // contratos antigos de quem ainda não mexeu nele.
@@ -53,6 +56,8 @@ export function ContratosTab({ contratos, negociosAprovados, leads, vestidos, on
   const [selectedNegocioId, setSelectedNegocioId] = useState("");
   const [previewContrato, setPreviewContrato] = useState<Contrato | null>(null);
   const [linkContrato, setLinkContrato] = useState<Contrato | null>(null);
+  const [excluirAlvo, setExcluirAlvo] = useState<Contrato | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
 
   const usaFluxoDoLead = !!onGerarContratoDoLead && !!leads && !!vestidos;
 
@@ -220,6 +225,11 @@ export function ContratosTab({ contratos, negociosAprovados, leads, vestidos, on
                         <Button variant="ghost" size="sm" onClick={() => handlePrint(c)}>
                           <Printer className="h-4 w-4" />
                         </Button>
+                        {onExcluir && c.statusAssinatura !== "assinado" && (
+                          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" aria-label="Excluir contrato" onClick={() => setExcluirAlvo(c)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                         {c.statusAssinatura === "pendente" && (
                           <>
                             <Button size="sm" variant="outline" className="gap-1" onClick={() => setLinkContrato(c)}>
@@ -345,6 +355,34 @@ export function ContratosTab({ contratos, negociosAprovados, leads, vestidos, on
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!excluirAlvo} onOpenChange={(o) => !o && !excluindo && setExcluirAlvo(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir contrato #{excluirAlvo?.numero}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O contrato de {excluirAlvo?.nomeCliente} será apagado definitivamente e o link de assinatura deixa de funcionar. A venda ligada a ele não é afetada. Essa ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={excluindo}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!excluirAlvo || !onExcluir) return;
+                setExcluindo(true);
+                const ok = await onExcluir(excluirAlvo.id);
+                setExcluindo(false);
+                if (ok) setExcluirAlvo(null);
+              }}
+            >
+              {excluindo ? "Excluindo..." : "Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <LinkAssinaturaDialog
         open={!!linkContrato}

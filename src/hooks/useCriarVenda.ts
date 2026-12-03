@@ -278,7 +278,7 @@ export function useCriarVenda() {
         if (vestidoErr && !avisoSecundario) avisoSecundario = "Venda registrada, mas não consegui marcar a peça como alugada — confira o status dela no Acervo.";
       }
 
-      const { error: leadErr } = await supabase.from("leads").update({ enviado_comercial: true }).eq("id", lead.id);
+      const { error: leadErr } = await supabase.from("leads").update({ enviado_comercial: true, status_funil: "compareceu_alugou" }).eq("id", lead.id);
       if (leadErr && !avisoSecundario) avisoSecundario = "Venda registrada, mas não consegui atualizar o status do lead — confira em Leads.";
 
       return { negocioId: negocioIds[0] as string, avisoSecundario };

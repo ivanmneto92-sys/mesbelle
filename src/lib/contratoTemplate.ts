@@ -14,13 +14,19 @@ export async function gerarNumeroContrato(): Promise<string> {
   const now = new Date();
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  const { count } = await supabase
+  const prefixo = `MB-${yy}${mm}-`;
+  // Usa o maior número já emitido no mês (e não a contagem de contratos):
+  // contar quebra quando um contrato é excluído, repetindo um número existente
+  // e violando a unicidade de contratos.numero.
+  const { data } = await supabase
     .from("contratos")
-    .select("id", { count: "exact", head: true })
-    .gte("created_at", start);
-  const seq = String((count ?? 0) + 1).padStart(3, "0");
-  return `MB-${yy}${mm}-${seq}`;
+    .select("numero")
+    .like("numero", `${prefixo}%`);
+  const maior = (data ?? []).reduce((max, r) => {
+    const n = parseInt(String(r.numero).slice(prefixo.length), 10);
+    return Number.isFinite(n) && n > max ? n : max;
+  }, 0);
+  return `${prefixo}${String(maior + 1).padStart(3, "0")}`;
 }
 
 export interface DadosContrato {

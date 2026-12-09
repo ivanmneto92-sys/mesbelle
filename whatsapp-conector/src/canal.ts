@@ -26,6 +26,8 @@ export interface Entrada {
   midia?: MidiaInfo;
   /** baixa o arquivo do WhatsApp (só existe se o arquivo pode ser guardado) */
   baixar?: () => Promise<Buffer>;
+  /** veio do histórico entregue no pareamento (não conta como "não lida" nem avisa ninguém) */
+  historico?: boolean;
 }
 
 export interface CanalWa {
@@ -191,9 +193,11 @@ export class CanalBaileys implements CanalWa {
       ...(version ? { version } : {}),
       auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
       logger,
-      browser: Browsers.ubuntu("Chrome"),
+      // Padrão: aparelho "Ubuntu Chrome" (o WhatsApp já entrega as mensagens recentes no pareamento).
+      // WA_NAVEGADOR=macos só vale para um pareamento NOVO (mudar numa sessão existente derruba a conexão com código 428).
+      browser: process.env.WA_NAVEGADOR === "macos" ? Browsers.macOS("Desktop") : Browsers.ubuntu("Chrome"),
       markOnlineOnConnect: false, // o celular continua recebendo as notificações
-      syncFullHistory: false,
+      syncFullHistory: true,
       generateHighQualityLinkPreview: false,
       getMessage: async (key) => (key.id ? this.enviadas.get(key.id) : undefined),
     });
@@ -249,30 +253,68 @@ export class CanalBaileys implements CanalWa {
 
     // "notify" = ao vivo; "append" = o que o WhatsApp guardou enquanto o conector estava fora do ar.
     sock.ev.on("messages.upsert", ({ messages }) => {
-      for (const m of messages) this.tratar(m);
+      void this.tratarLote(sock, messages, false, new Map());
+    });
+    // Histórico entregue pelo WhatsApp logo após o pareamento (só acontece uma vez, por isso os números precisam estar liberados ANTES).
+    sock.ev.on("messaging-history.set", ({ messages, contacts, lidPnMappings, progress }) => {
+      // chats por LID (identificador interno) vêm sem telefone: o WhatsApp manda a tabela LID → telefone junto
+      const mapa = new Map<string, string>();
+      for (const x of lidPnMappings ?? []) mapa.set(x.lid, x.pn);
+      for (const c of contacts ?? []) {
+        const lid = c.lid ?? (c.id?.endsWith("@lid") ? c.id : undefined);
+        const pn = c.phoneNumber ?? (c.id && isPnUser(c.id) ? c.id : undefined);
+        if (lid && pn) mapa.set(lid, pn);
+      }
+      void this.tratarLote(sock, messages, true, mapa).then((r) =>
+        log(`histórico recebido: ${messages.length} mensagem(ns)${progress != null ? ` (${progress}%)` : ""}; ${r.semNumero} sem número do contato (ignoradas)`));
     });
   }
 
-  private tratar(m: WAMessage) {
+  /** Telefone de um chat por LID: pela tabela recebida ou pela que o Baileys guarda; null se o WhatsApp não revelou. */
+  private async telefoneDoLid(sock: WASocket, jid: string, mapa: Map<string, string>): Promise<string | null> {
+    const pn = mapa.get(jid) ?? (await sock.signalRepository.lidMapping.getPNForLID(jid).catch(() => null));
+    return pn ? digitosDoEndereco(pn) : null;
+  }
+
+  /** Trata um grupo de mensagens (resolve os chats por LID antes) e conta as que ficaram sem número. */
+  private async tratarLote(sock: WASocket, messages: WAMessage[], historico: boolean, mapa: Map<string, string>) {
+    const resolvidos = new Map<string, string | null>();
+    let semNumero = 0;
+    for (const m of messages) {
+      const jid = m.key.remoteJid;
+      let extra: string | null = null;
+      if (jid?.endsWith("@lid") && !(m.key as { remoteJidAlt?: string | null }).remoteJidAlt) {
+        if (!resolvidos.has(jid)) resolvidos.set(jid, await this.telefoneDoLid(sock, jid, mapa));
+        extra = resolvidos.get(jid) ?? null;
+      }
+      if (this.tratar(m, historico, extra) === "sem-numero") semNumero++;
+    }
+    if (!historico && semNumero) log(`${semNumero} mensagem(ns) ignorada(s): o WhatsApp não informou o número do contato (chat por LID)`);
+    return { semNumero };
+  }
+
+  private tratar(m: WAMessage, historico = false, telefoneExtra: string | null = null): "ok" | "sem-numero" | "ignorada" {
     const jid = m.key.remoteJid;
-    if (!jid || !m.key.id) return;
-    if (isJidGroup(jid) || jid.endsWith("@broadcast") || jid.endsWith("@newsletter")) return;
+    if (!jid || !m.key.id) return "ignorada";
+    if (isJidGroup(jid) || jid.endsWith("@broadcast") || jid.endsWith("@newsletter")) return "ignorada";
     const conteudo = lerConteudo(m.message);
-    if (!conteudo) return;
+    if (!conteudo) return "ignorada";
     const chave = `${jid}/${m.key.id}`;
-    if (this.vistas.has(chave)) return;
+    if (this.vistas.has(chave)) return "ignorada";
     this.vistas.add(chave);
     if (this.vistas.size > 2000) this.vistas.delete(this.vistas.values().next().value as string);
 
     // No WhatsApp novo o chat pode vir como LID; o telefone, quando vem, está em remoteJidAlt.
     const alt = (m.key as { remoteJidAlt?: string | null }).remoteJidAlt;
-    const telefone = digitosDoEndereco(alt) ?? (isPnUser(jid) ? digitosDoEndereco(jid) : null);
-    if (!telefone) { log("mensagem ignorada: o WhatsApp não informou o número do contato (chat por LID)"); return; } // não dá para saber o número: não grava
+    const telefone = digitosDoEndereco(alt) ?? (isPnUser(jid) ? digitosDoEndereco(jid) : null) ?? telefoneExtra;
+    if (!telefone) return "sem-numero"; // não dá para saber o número: não grava
     // Eco do arquivo que o próprio CRM mandou: não baixa de novo (o envio já guarda o arquivo).
     const eco = !!m.key.fromMe && this.meusIds.has(m.key.id);
     const sock = this.sock;
-    const podeBaixar = !!conteudo.baixavel && !!conteudo.midia && !conteudo.midia.indisponivel && !eco && !!sock;
-    const midia = conteudo.midia && eco ? { ...conteudo.midia, indisponivel: true } : conteudo.midia;
+    // Arquivo de mensagem antiga do histórico: só baixa o dos últimos 30 dias (o resto costuma ter expirado e pesaria no armazenamento).
+    const antiga = historico && Date.now() - paraMs(m.messageTimestamp) > 30 * 86_400_000;
+    const podeBaixar = !!conteudo.baixavel && !!conteudo.midia && !conteudo.midia.indisponivel && !eco && !antiga && !!sock;
+    const midia = conteudo.midia && (eco || antiga) ? { ...conteudo.midia, indisponivel: true } : conteudo.midia;
     this.aoEntrada?.({
       mid: m.key.id,
       telefone,
@@ -281,6 +323,7 @@ export class CanalBaileys implements CanalWa {
       tipo: conteudo.tipo,
       texto: conteudo.texto,
       quandoMs: paraMs(m.messageTimestamp),
+      ...(historico ? { historico: true } : {}),
       ...(midia ? { midia } : {}),
       ...(podeBaixar ? {
         baixar: async () => (await downloadMediaMessage(m, "buffer", {}, {
@@ -288,6 +331,7 @@ export class CanalBaileys implements CanalWa {
         })) as Buffer,
       } : {}),
     });
+    return "ok";
   }
 
   private async aguardarConexao(): Promise<WASocket> {

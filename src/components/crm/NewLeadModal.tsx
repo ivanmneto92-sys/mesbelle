@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lead } from "@/types/comercial";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,8 @@ interface NewLeadModalProps {
   open: boolean;
   onClose: () => void;
   onSave: (lead: Omit<Lead, "id" | "criadoEm" | "statusFunil">) => Lead | Promise<Lead | null>;
+  /** Dados já conhecidos (ex.: nome e telefone vindos de uma conversa do WhatsApp). */
+  inicial?: { nome?: string; telefone?: string };
 }
 
 const tiposEvento = ["Casamento", "Formatura", "Gala", "Debutante", "Festa", "Outro"];
@@ -23,7 +25,7 @@ const formInicial = (vendedorResponsavel: string) => ({
   tipoEvento: "", dataEvento: "", notasInternas: "", vendedorResponsavel,
 });
 
-export function NewLeadModal({ open, onClose, onSave }: NewLeadModalProps) {
+export function NewLeadModal({ open, onClose, onSave, inicial }: NewLeadModalProps) {
   const { user } = useAuth();
   // "Vendedor responsável" é preenchido com quem está logado no momento do
   // cadastro — antes vinha fixo como "Juliana Costa" (nome de exemplo dos
@@ -31,6 +33,12 @@ export function NewLeadModal({ open, onClose, onSave }: NewLeadModalProps) {
   // pessoa aparecia atribuído à mesma vendedora, independente de quem
   // realmente cadastrou.
   const [form, setForm] = useState(formInicial(user?.name ?? ""));
+
+  // Ao abrir com dados iniciais (conversa do WhatsApp), preenche nome e telefone.
+  useEffect(() => {
+    if (open && inicial) setForm((f) => ({ ...f, nome: inicial.nome ?? f.nome, telefone: inicial.telefone ?? f.telefone }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, inicial?.nome, inicial?.telefone]);
 
   const update = (field: string, value: string) => setForm((f) => ({ ...f, [field]: value }));
 

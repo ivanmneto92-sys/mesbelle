@@ -51,7 +51,7 @@ const navGroupsAdmin: { label: string; items: NavEntry[] }[] = [
         roles: ["admin", "vendedor", "socio"],
         children: [
           { title: "CRM (Funil de Leads)", url: "/crm", icon: Handshake, roles: ["admin"] },
-          { title: "Conversas", url: "/conversas", icon: MessageCircle, roles: ["admin"] },
+          { title: "Conversas", url: "/conversas", icon: MessageCircle, roles: ["admin", "vendedor"] },
           { title: "Novo Aluguel", url: "/minha-venda", icon: ShoppingBag, roles: ["admin"] },
           { title: "Relatório Comercial", url: "/comercial/relatorio", icon: FileBarChart, roles: ["admin", "vendedor", "socio"] },
           { title: "Relatório Agendamento", url: "/comercial/relatorio-agendamento", icon: BarChart3, roles: ["admin"] },
@@ -135,6 +135,7 @@ const navGroupsFuncionario: { label: string; items: NavEntry[] }[] = [
     label: "Atendimento",
     items: [
       { title: "Meus Leads", url: "/meus-leads", icon: Users, roles: ["vendedor"] },
+      { title: "Conversas", url: "/conversas", icon: MessageCircle, roles: ["vendedor"] },
       { title: "Novo Aluguel", url: "/minha-venda", icon: ShoppingBag, roles: ["vendedor"] },
       { title: "Minha Agenda", url: "/minha-agenda", icon: CalendarDays, roles: ["vendedor"] },
       { title: "Contratos", url: "/meu-contrato", icon: FileSignature, roles: ["vendedor"] },
@@ -174,8 +175,8 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const location = useLocation();
   const { temPermissao } = usePermissoes();
-  // Contador de mensagens não lidas do WhatsApp, ao lado de "Conversas" (só para o admin).
-  const { data: sinalWhatsapp } = useWhatsappSinal(30_000, user?.role === "admin");
+  // Contador de mensagens não lidas do WhatsApp, ao lado de "Conversas" (admin e vendedor).
+  const { data: sinalWhatsapp } = useWhatsappSinal(30_000, user?.role === "admin" || user?.role === "vendedor");
   const naoLidasWhatsapp = naoLidasDoSinal(sinalWhatsapp);
 
   const navGroups = user?.role === "vendedor" ? navGroupsFuncionario : navGroupsAdmin;
@@ -325,7 +326,12 @@ export function AppSidebar() {
                             }`}
                           >
                             <item.icon className={`h-[18px] w-[18px] shrink-0 transition-transform ${isActive ? "scale-110" : ""}`} />
-                            {!collapsed && <span className="text-sm">{item.title}</span>}
+                            {!collapsed && <span className="text-sm flex-1">{item.title}</span>}
+                            {!collapsed && item.url === "/conversas" && naoLidasWhatsapp > 0 && (
+                              <span className="min-w-5 h-5 px-1.5 rounded-full bg-green-600 text-white text-[11px] inline-flex items-center justify-center">
+                                {naoLidasWhatsapp}
+                              </span>
+                            )}
                           </NavLink>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

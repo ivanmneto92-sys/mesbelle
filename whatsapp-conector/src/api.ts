@@ -9,6 +9,8 @@ export interface MensagemParaServidor {
   tipo: "texto" | "midia";
   texto: string;
   enviada_em: string;
+  /** veio do histórico do pareamento: não conta como "não lida" */
+  historico?: boolean;
   /** só em tipo "midia"; path = onde o arquivo foi guardado no bucket (null = sem arquivo) */
   midia?: MidiaInfo & { path?: string | null };
 }
@@ -64,7 +66,7 @@ export function criarApi(url: string, segredo: string, f: typeof fetch = fetch):
     sinal: (d) => chamar<RespostaSinal>({ acao: "sinal", ...d }),
     qr: async (qr) => { await chamar({ acao: "qr", qr }); },
     codigo: async (codigo) => { await chamar({ acao: "codigo", codigo }); },
-    eventos: async (mensagens) => { await chamar({ acao: "eventos", mensagens }); },
+    eventos: async (mensagens) => { await chamar({ acao: "eventos", mensagens }, 60_000); }, // lote de histórico demora mais
     saida: async (esperaMs = 0) =>
       (await chamar<{ item: ItemSaida | null }>({ acao: "saida", espera_ms: esperaMs }, esperaMs > 0 ? esperaMs + 20_000 : 20_000)).item,
     saidaResultado: async (r) => { await chamar({ acao: "saida_resultado", ...r }); },

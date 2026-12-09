@@ -56,6 +56,7 @@ interface MensagemEntrada {
   tipo: "texto" | "midia";
   texto: string;
   enviada_em: string;
+  historico?: boolean;
   midia?: MidiaEntrada;
 }
 
@@ -95,6 +96,7 @@ function validarMensagem(m: unknown): MensagemEntrada | null {
     tipo: x.tipo === "midia" ? "midia" : "texto",
     texto: textoOk(x.texto, 4000),
     enviada_em: quando.toISOString(),
+    ...(x.historico === true ? { historico: true } : {}),
     ...(midia ? { midia } : {}),
   };
 }
@@ -131,17 +133,8 @@ async function garantirConversa(
     const { data: achado } = await supabase.rpc("whatsapp_achar_lead", { _telefone: m.telefone });
     leadId = (achado as string | null) ?? null;
   }
-  // Número novo escrevendo para a loja: vira lead (mesmo comportamento do webhook oficial).
-  // O que a própria loja escreve para um número desconhecido não cria lead.
-  if (!leadId && m.autor === "cliente") {
-    const { data: novo } = await supabase.from("leads").insert({
-      nome: m.nome || `Lead WhatsApp ${m.telefone.slice(-4)}`,
-      telefone: m.telefone,
-      status_funil: "novo_lead",
-      notas_internas: "Origem: WhatsApp",
-    }).select("id").single();
-    leadId = (novo?.id as string | undefined) ?? null;
-  }
+  // Número novo escrevendo para a loja: a conversa aparece no CRM SEM lead; o atendente cria o lead dali
+  // (botão "Criar lead" no painel do cliente), já com nome e telefone preenchidos.
 
   if (!conversaId) {
     const { data: criada, error } = await supabase.from("whatsapp_conversas").upsert(
@@ -305,8 +298,8 @@ Deno.serve(async (req) => {
           const maisNova = !atual?.ultima_msg_em || m.enviada_em >= atual.ultima_msg_em;
           await supabase.from("whatsapp_conversas").update({
             ...(maisNova ? { ultima_msg_em: m.enviada_em, ultima_msg_resumo: resumo, ultimo_autor: m.autor } : {}),
-            // a loja respondeu (pelo celular ou pelo CRM): a conversa conta como lida
-            nao_lidas: m.autor === "cliente" ? (atual?.nao_lidas ?? 0) + 1 : 0,
+            // a loja respondeu (pelo celular ou pelo CRM): a conversa conta como lida; histórico antigo não mexe no contador
+            ...(m.historico ? {} : { nao_lidas: m.autor === "cliente" ? (atual?.nao_lidas ?? 0) + 1 : 0 }),
             ...(!atual?.nome && m.nome ? { nome: m.nome } : {}),
           }).eq("id", conversaId);
         }

@@ -341,7 +341,7 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
       <Sheet open={clienteAberto} onOpenChange={setClienteAberto}>
         <SheetContent className="w-[22rem] max-w-full overflow-y-auto p-0">
           <SheetHeader className="border-b p-4"><SheetTitle>Cliente</SheetTitle></SheetHeader>
-          <ClientePanel leadId={conversa.lead_id} telefone={conversa.telefone} fotoPath={conversa.foto_path} onSugerirTexto={sugerirTexto} />
+          <ClientePanel leadId={conversa.lead_id} conversaId={conversa.id} nomeContato={conversa.nome} telefone={conversa.telefone} fotoPath={conversa.foto_path} onSugerirTexto={sugerirTexto} />
         </SheetContent>
       </Sheet>
     </>

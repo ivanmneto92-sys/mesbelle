@@ -294,3 +294,25 @@ describe("campainha em tempo real", () => {
     expect(recebido).toHaveBeenCalledWith(canal);
   });
 });
+
+describe("histórico do pareamento", () => {
+  const esperar = (ms = 400) => new Promise((r) => setTimeout(r, ms));
+
+  it("marca a mensagem como histórico para o servidor não contar como não lida", () => {
+    expect(paraServidor({ ...entrada("h1"), historico: true })).toMatchObject({ historico: true });
+    expect(paraServidor(entrada("n1"))).not.toHaveProperty("historico");
+  });
+
+  it("histórico grande sai em lotes de 100, sem perder nem repetir mensagens", async () => {
+    const m = montar();
+    await m.c.sinal();
+    for (let i = 0; i < 350; i++) m.c.aoEntrada({ ...entrada(`h${i}`), historico: true });
+    await esperar(1200);
+    const enviadas = vi.mocked(m.api.eventos).mock.calls.flatMap((c) => c[0].map((x) => x.mid));
+    expect(enviadas).toHaveLength(350);
+    expect(new Set(enviadas).size).toBe(350);
+    expect(Math.max(...vi.mocked(m.api.eventos).mock.calls.map((c) => c[0].length))).toBeLessThanOrEqual(100);
+    expect(m.c.pendentes()).toBe(0);
+    m.c.parar();
+  });
+});

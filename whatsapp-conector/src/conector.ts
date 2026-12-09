@@ -143,6 +143,12 @@ export class Conector {
     if (viva) this.acordarSaida();
   }
 
+  /** O CRM avisou que mudou algo (comando, pausa, pareamento, lista): confere o sinal agora, sem esperar o ciclo. */
+  sinalAgora() {
+    if (this.parado) return;
+    void this.sinal().catch((e) => logErro("sinal:", e));
+  }
+
   /** Esvazia a fila de envios do CRM (um por vez, com o ritmo de sempre). */
   acordarSaida() {
     if (this.drenando || this.parado) return;

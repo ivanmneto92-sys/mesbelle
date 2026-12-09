@@ -12,7 +12,12 @@ export class Aviso {
   private identidade = "";
   private vivo = false;
 
-  constructor(private readonly aoAvisar: () => void, private readonly aoMudar: (vivo: boolean) => void) {}
+  constructor(
+    private readonly aoAvisar: () => void,
+    private readonly aoMudar: (vivo: boolean) => void,
+    /** o CRM mexeu em algo do conector (desconectar, pausar, pareamento, números liberados): conferir o sinal já */
+    private readonly aoSinal: () => void = () => {},
+  ) {}
 
   estaViva() { return this.vivo; }
 
@@ -30,6 +35,7 @@ export class Aviso {
       });
       const ch = cliente.channel(canal.topico, { config: { broadcast: { self: false } } });
       ch.on("broadcast", { event: "saida" }, () => this.aoAvisar());
+      ch.on("broadcast", { event: "sinal" }, () => this.aoSinal());
       ch.subscribe((estado) => {
         const viva = estado === "SUBSCRIBED";
         if (viva === this.vivo) return;

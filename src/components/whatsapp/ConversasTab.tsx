@@ -18,7 +18,6 @@ import { EmojiPicker } from "./EmojiPicker";
 import { CatalogoDialog } from "./CatalogoDialog";
 import { ClientePanel } from "./ClientePanel";
 import { ConectarWhatsappDialog } from "./ConectarWhatsappDialog";
-import { LiberadosDialog } from "./LiberadosDialog";
 
 interface Props {
   /** Lead cuja conversa deve abrir (botão "Conversar" do painel do cliente). */
@@ -45,7 +44,6 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [conectarAberto, setConectarAberto] = useState(false);
-  const [liberadosAberto, setLiberadosAberto] = useState(false);
 
   // "Conversar" vindo de um lead: acha ou cria a conversa e abre.
   useEffect(() => {
@@ -77,9 +75,7 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
         <span className="font-medium">
           {viva ? `WhatsApp conectado${conexao?.numero_mascarado ? ` (${conexao.numero_mascarado})` : ""}` : "WhatsApp desconectado"}
         </span>
-        {conexao?.modo_gravacao === "liberados" && <Badge className="border-0 bg-white/20 text-white hover:bg-white/20">Só números liberados</Badge>}
         <div className="ml-auto flex gap-2">
-          {isAdmin && <Button size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white" onClick={() => setLiberadosAberto(true)}>Números liberados</Button>}
           {isAdmin && !viva && (
             <Button size="sm" className="bg-[#25D366] text-[#111B21] hover:bg-[#20bd5a]" onClick={() => setConectarAberto(true)}>Conectar WhatsApp</Button>
           )}
@@ -109,7 +105,7 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
           <ul className="flex-1 overflow-y-auto">
             {filtradas.length === 0 && (
               <li className="p-6 text-center text-sm text-muted-foreground">
-                {conversas.length === 0 ? "Nenhuma conversa ainda. Com \"Só números liberados\", aparecem aqui as conversas dos números da lista; com \"Todos\", qualquer conversa do WhatsApp conectado." : "Nada encontrado."}
+                {conversas.length === 0 ? "Nenhuma conversa ainda. As conversas do WhatsApp conectado aparecem aqui." : "Nada encontrado."}
               </li>
             )}
             {filtradas.map((c) => (
@@ -165,7 +161,6 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
         </section>
       </div>
 
-      <LiberadosDialog open={liberadosAberto} onClose={() => setLiberadosAberto(false)} modo={conexao?.modo_gravacao ?? "liberados"} />
       <ConectarWhatsappDialog open={conectarAberto} onClose={() => setConectarAberto(false)} conexao={conexao} />
     </div>
   );

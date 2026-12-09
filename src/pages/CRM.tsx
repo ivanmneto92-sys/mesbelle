@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { SEO } from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -37,6 +37,7 @@ const CRM = () => {
   const [newLeadOpen, setNewLeadOpen] = useState(false);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const navigate = useNavigate();
 
   // Atalho "Novo lead" do Cmd+K (/crm?new=lead) abre o modal direto ao chegar.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -114,6 +115,7 @@ const CRM = () => {
         <TabsContent value="agenda" className="mt-4">
           <AgendaProvasTab leads={leadsComProvaNoPeriodo} onLeadClick={handleLeadClick} />
         </TabsContent>
+
       </Tabs>
 
       <NewLeadModal open={newLeadOpen} onClose={() => setNewLeadOpen(false)} onSave={addLead} />
@@ -124,6 +126,10 @@ const CRM = () => {
         onClose={() => setDetailOpen(false)}
         onUpdateLead={updateLead}
         onUpdateMedidas={updateMedidas}
+        onConversar={(leadId) => {
+          setDetailOpen(false);
+          navigate(`/conversas?lead=${leadId}`);
+        }}
       />
     </div>
     </>

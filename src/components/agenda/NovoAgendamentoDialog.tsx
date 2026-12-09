@@ -61,11 +61,15 @@ interface Props {
   agendamentoEditar?: Agendamento; // para editar existente
   funcionarias?: FuncionariaOpcao[]; // só passado no calendário admin
   funcionariaIdFixo?: string; // portal do funcionário: todo novo agendamento nasce atribuído a ela
-  onSalvo?: (dataHora: Date) => void; // navega o calendário até a data salva
+  onSalvo?: (dataHora: Date, tipo: TipoAgendamento) => void; // navega o calendário até a data salva
+  /** Cliente já escolhido (ex.: vindo da conversa do WhatsApp): preenche nome, telefone e e-mail */
+  leadInicial?: { id: string; nome: string; telefone: string; email?: string | null };
+  /** Tipo sugerido ao criar (padrão: visita) */
+  tipoInicial?: TipoAgendamento;
 }
 
 export function NovoAgendamentoDialog({
-  aberto, onFechar, dataHoraInicial, agendamentoEditar, funcionarias, funcionariaIdFixo, onSalvo,
+  aberto, onFechar, dataHoraInicial, agendamentoEditar, funcionarias, funcionariaIdFixo, onSalvo, leadInicial, tipoInicial,
 }: Props) {
   const criar = useCriarAgendamento();
   const editar = useEditarAgendamento();
@@ -108,21 +112,23 @@ export function NovoAgendamentoDialog({
       setVestidoId(agendamentoEditar.vestidoId ?? null);
     } else if (dataHoraInicial) {
       setDataHora(format(arredondarParaMeiaHora(dataHoraInicial), "yyyy-MM-dd'T'HH:mm"));
-      setTipo("visita");
+      setTipo(tipoInicial ?? "visita");
       setDuracao(60);
-      setCliente("");
-      setEmail("");
-      setTelefone("");
+      setCliente(leadInicial?.nome ?? "");
+      setEmail(leadInicial?.email ?? "");
+      setTelefone(leadInicial?.telefone ?? "");
       setFuncionariaId(funcionariaIdFixo ?? "");
       setObs("");
-      setLeadId(null);
+      setLeadId(leadInicial?.id ?? null);
       setVestidoId(null);
       setCpf("");
       setEndereco("");
       setTipoEvento("");
       setDataEvento("");
     }
-  }, [agendamentoEditar, dataHoraInicial, aberto, funcionariaIdFixo]);
+    // leadInicial/tipoInicial entram só pelo valor (o objeto muda a cada render e apagaria o que foi digitado)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agendamentoEditar, dataHoraInicial, aberto, funcionariaIdFixo, leadInicial?.id, tipoInicial]);
 
   // Cliente novo = criação sem lead selecionado: o banco cria o lead junto, então
   // os dados mínimos do lead (nome e telefone) são
@@ -176,7 +182,7 @@ export function NovoAgendamentoDialog({
       } else {
         await criar.mutateAsync(payload);
       }
-      onSalvo?.(new Date(dataHora));
+      onSalvo?.(new Date(dataHora), tipo);
       onFechar();
     } catch {
       // Erro já foi exibido via toast pelo onError da mutation (useAgenda) —

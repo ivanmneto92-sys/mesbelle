@@ -1,0 +1,89 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import type { CrmFunnelStatus } from "@/types/comercial";
+import type { TipoAgendamento } from "@/types/agenda";
+
+// Dados do cliente ao lado da conversa do WhatsApp: etapa do funil e próximos agendamentos.
+
+export interface LeadDaConversa {
+  id: string;
+  nome: string;
+  telefone: string;
+  email: string | null;
+  status_funil: CrmFunnelStatus;
+  tipo_evento: string | null;
+  data_evento: string | null;
+  prova_data: string | null;
+  prova_hora: string | null;
+}
+
+export interface ProximoAgendamento {
+  id: string;
+  tipo: TipoAgendamento;
+  data_hora: string;
+}
+
+export function useLeadDaConversa(leadId: string | null) {
+  return useQuery({
+    queryKey: ["whatsapp-lead", leadId],
+    queryFn: async (): Promise<LeadDaConversa | null> => {
+      const { data, error } = await supabase.from("leads")
+        .select("id, nome, telefone, email, status_funil, tipo_evento, data_evento, prova_data, prova_hora")
+        .eq("id", leadId!).maybeSingle();
+      if (error) throw error;
+      return data as unknown as LeadDaConversa | null;
+    },
+    enabled: !!leadId,
+  });
+}
+
+/** Próximos agendamentos (ainda "agendado") do cliente. A chave começa com "agenda": criar/editar na agenda atualiza aqui. */
+export function useProximosAgendamentos(leadId: string | null) {
+  return useQuery({
+    queryKey: ["agenda", "proximos-do-lead", leadId],
+    queryFn: async (): Promise<ProximoAgendamento[]> => {
+      const { data, error } = await supabase.from("agendamentos")
+        .select("id, tipo, data_hora")
+        .eq("lead_id", leadId!).eq("status", "agendado")
+        .gte("data_hora", new Date().toISOString())
+        .order("data_hora", { ascending: true }).limit(3);
+      if (error) throw error;
+      return (data ?? []) as unknown as ProximoAgendamento[];
+    },
+    enabled: !!leadId,
+  });
+}
+
+export function useAcoesDoLead() {
+  const qc = useQueryClient();
+  const atualizar = useCallback(async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["whatsapp-lead"] }),
+      qc.invalidateQueries({ queryKey: ["whatsapp", "conversas"] }),
+    ]);
+  }, [qc]);
+
+  return {
+    /** Muda a etapa do funil (menos "Prova Agendada", que precisa de data: ver marcarProvaAgendada). */
+    moverEtapa: async (leadId: string, etapa: CrmFunnelStatus) => {
+      const { error } = await supabase.from("leads").update({ status_funil: etapa } as never).eq("id", leadId);
+      if (error) { toast.error("Não foi possível mudar a etapa: " + error.message); return false; }
+      await atualizar();
+      return true;
+    },
+    /** Depois de agendar: leva o lead para "Prova Agendada" com a data e a hora (a aba Agenda de Provas do CRM lê daí). */
+    marcarProvaAgendada: async (leadId: string, quando: Date) => {
+      const { error } = await supabase.from("leads").update({
+        status_funil: "prova_agendada",
+        prova_data: format(quando, "yyyy-MM-dd"),
+        prova_hora: format(quando, "HH:mm"),
+      } as never).eq("id", leadId);
+      if (error) { toast.error("O agendamento foi criado, mas não consegui mover o cliente de etapa: " + error.message); return false; }
+      await atualizar();
+      return true;
+    },
+  };
+}

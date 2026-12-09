@@ -1,0 +1,29 @@
+{
+  "name": "mesbelle-whatsapp-conector",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Conector do WhatsApp Web do CRM Més Belle (Baileys): liga o WhatsApp da loja ao Supabase pela função whatsapp-sync.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/realtime-js": "^2.120.0",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "dotenv": "^16.4.5",
+    "pino": "^9.14.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.2.4"
+  }
+}

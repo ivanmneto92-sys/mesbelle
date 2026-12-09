@@ -4,7 +4,7 @@ import {
   UserCog, Briefcase, Settings, LogOut, ChevronLeft, ChevronRight, Handshake, Sparkles,
   Megaphone, BarChart3, CalendarDays, UserCircle, ScrollText,
   FileBarChart, Wallet, TrendingUp, ArrowLeftRight, PieChart, UserSearch,
-  Package2, LayoutGrid, FileSignature, FileText,
+  Package2, LayoutGrid, FileSignature, FileText, MessageCircle,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth, UserRole } from "@/contexts/AuthContext";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { usePermissoes, routePermissionMap } from "@/hooks/usePermissoes";
+import { naoLidasDoSinal, useWhatsappSinal } from "@/hooks/useWhatsapp";
 
 type LeafItem = {
   title: string;
@@ -50,6 +51,7 @@ const navGroupsAdmin: { label: string; items: NavEntry[] }[] = [
         roles: ["admin", "vendedor", "socio"],
         children: [
           { title: "CRM (Funil de Leads)", url: "/crm", icon: Handshake, roles: ["admin"] },
+          { title: "Conversas", url: "/conversas", icon: MessageCircle, roles: ["admin"] },
           { title: "Novo Aluguel", url: "/minha-venda", icon: ShoppingBag, roles: ["admin"] },
           { title: "Relatório Comercial", url: "/comercial/relatorio", icon: FileBarChart, roles: ["admin", "vendedor", "socio"] },
           { title: "Relatório Agendamento", url: "/comercial/relatorio-agendamento", icon: BarChart3, roles: ["admin"] },
@@ -172,6 +174,9 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const location = useLocation();
   const { temPermissao } = usePermissoes();
+  // Contador de mensagens não lidas do WhatsApp, ao lado de "Conversas" (só para o admin).
+  const { data: sinalWhatsapp } = useWhatsappSinal(30_000, user?.role === "admin");
+  const naoLidasWhatsapp = naoLidasDoSinal(sinalWhatsapp);
 
   const navGroups = user?.role === "vendedor" ? navGroupsFuncionario : navGroupsAdmin;
 
@@ -289,7 +294,12 @@ export function AppSidebar() {
                                         }`}
                                       >
                                         <child.icon className="h-4 w-4 shrink-0" />
-                                        <span className="truncate">{child.title}</span>
+                                        <span className="truncate flex-1">{child.title}</span>
+                                        {child.url === "/conversas" && naoLidasWhatsapp > 0 && (
+                                          <span className="min-w-5 h-5 px-1.5 rounded-full bg-green-600 text-white text-[11px] inline-flex items-center justify-center">
+                                            {naoLidasWhatsapp}
+                                          </span>
+                                        )}
                                       </NavLink>
                                     );
                                   })}

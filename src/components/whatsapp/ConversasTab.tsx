@@ -77,7 +77,6 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
         <span className="font-medium">
           {viva ? `WhatsApp conectado${conexao?.numero_mascarado ? ` (${conexao.numero_mascarado})` : ""}` : "WhatsApp desconectado"}
         </span>
-        {conexao?.pausado && <Badge variant="destructive">Pausado</Badge>}
         {conexao?.modo_gravacao === "liberados" && <Badge className="border-0 bg-white/20 text-white hover:bg-white/20">Só números liberados</Badge>}
         <div className="ml-auto flex gap-2">
           {isAdmin && <Button size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white" onClick={() => setLiberadosAberto(true)}>Números liberados</Button>}
@@ -86,9 +85,6 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
           )}
           {isAdmin && viva && (
             <>
-              <Button size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white" onClick={() => acoes.pausar(!conexao?.pausado).catch((e) => toast.error(e.message))}>
-                {conexao?.pausado ? "Retomar" : "Pausar"}
-              </Button>
               <Button size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white" onClick={() => {
                 if (window.confirm("Desconectar o WhatsApp da loja do CRM?")) acoes.desconectar().catch((e) => toast.error(e.message));
               }}>
@@ -157,7 +153,7 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
               key={atual.id}
               conversa={atual}
               sinal={sinal}
-              podeEnviar={viva && !conexao?.pausado}
+              podeEnviar={viva}
               onVoltar={() => setSelecionada(null)}
             />
           ) : (
@@ -316,7 +312,7 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
             ref={campo}
             rows={1}
             className="min-h-10 max-h-32 resize-none border-0 bg-white"
-            placeholder={podeEnviar ? (arquivo ? "Legenda (opcional)" : "Digite uma mensagem (Enter envia, Shift+Enter quebra a linha)") : "WhatsApp desconectado ou pausado"}
+            placeholder={podeEnviar ? (arquivo ? "Legenda (opcional)" : "Digite uma mensagem (Enter envia, Shift+Enter quebra a linha)") : "WhatsApp desconectado"}
             value={texto}
             disabled={!podeEnviar}
             maxLength={1000}

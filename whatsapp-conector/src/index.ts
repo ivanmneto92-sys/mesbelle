@@ -21,7 +21,7 @@ mkdirSync(dados, { recursive: true });
 
 const canal = new CanalBaileys(join(dados, "sessao"));
 const conector = new Conector({ canal, api: criarApi(url, segredo) });
-const aviso = new Aviso(() => conector.acordarSaida(), (viva) => conector.campainha(viva));
+const aviso = new Aviso(() => conector.acordarSaida(), (viva) => conector.campainha(viva), () => conector.sinalAgora());
 conector.aoSinalComCanal = (c) => aviso.configurar(c);
 canal.aoEntrada = (e) => conector.aoEntrada(e);
 canal.aoQr = (qr) => conector.aoQr(qr);

@@ -1,0 +1,15 @@
+# Na VPS: docker compose up -d --build     (logs: docker compose logs -f)
+services:
+  whatsapp:
+    build: .
+    container_name: mesbelle-whatsapp
+    restart: unless-stopped          # volta sozinho após erro ou reinício da VPS
+    env_file: .env                   # SYNC_URL e SYNC_SECRET (veja .env.example)
+    environment:
+      DATA_DIR: /dados
+    volumes:
+      - ./data:/dados                # sessão do WhatsApp (faça backup: veja deploy/backup-sessao.sh)
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }   # o log não enche o disco
+    mem_limit: 512m

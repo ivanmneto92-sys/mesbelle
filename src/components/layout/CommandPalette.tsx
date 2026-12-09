@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Users,
   Handshake,
+  MessageCircle,
   ShoppingBag,
   Truck,
   DollarSign,
@@ -48,6 +49,7 @@ type CmdItem = {
 const items: CmdItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, url: "/", roles: ["admin", "socio"], group: "Navegar" },
   { label: "CRM — Funil de Leads", icon: Handshake, url: "/crm", roles: ["admin"], group: "Navegar" },
+  { label: "Conversas (WhatsApp)", icon: MessageCircle, url: "/conversas", roles: ["admin"], group: "Navegar" },
 
   { label: "Relatório Comercial", icon: FileBarChart, url: "/comercial/relatorio", roles: ["admin"], group: "Navegar" },
   { label: "Relatório Agendamento", icon: BarChart3, url: "/comercial/relatorio-agendamento", roles: ["admin"], group: "Navegar" },

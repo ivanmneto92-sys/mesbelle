@@ -45,7 +45,7 @@ export const CFG_PADRAO: Cfg = {
   // CRM é uso humano (fila de 3, 80/dia): a pausa entre mensagens seguidas é curta; o freio de rajada abaixo segue valendo.
   pausaEntreEnviosMs: { min: 1_000, max: 2_500 },
   rajada: { envios: 4, janelaMs: 60_000, pausaMs: { min: 10_000, max: 25_000 } },
-  maxFila: 2_000,
+  maxFila: 100_000, // o histórico do pareamento pode ter milhares de mensagens; sai em lotes de 100
 };
 
 export interface Deps {
@@ -66,6 +66,7 @@ export function paraServidor(e: Entrada): MensagemParaServidor {
     tipo: e.tipo,
     texto: e.texto,
     enviada_em: new Date(e.quandoMs).toISOString(),
+    ...(e.historico ? { historico: true } : {}),
     ...(e.tipo === "midia" && e.midia ? { midia: { ...e.midia, path: null } } : {}),
   };
 }
@@ -197,8 +198,21 @@ export class Conector {
     }
   }
 
+  private enviandoLote = false;
   async enviarLote() {
-    if (!this.fila.length) return;
+    if (!this.fila.length || this.enviandoLote) return; // um lote por vez: dois ao mesmo tempo apagariam mensagens ainda não enviadas
+    this.enviandoLote = true;
+    const antes = this.fila.length;
+    try {
+      await this.enviarLoteAgora();
+    } finally {
+      this.enviandoLote = false;
+    }
+    // sobrou fila (histórico) e o lote anterior passou: segue sem esperar o ciclo de 3 s (se falhou, o ciclo normal tenta de novo)
+    if (this.fila.length && this.fila.length < antes) this.descarregarLogo();
+  }
+
+  private async enviarLoteAgora() {
     const lote: ItemFila[] = [];
     for (const item of this.fila.slice(0, 100)) {
       if (item.midia && !item.midia.path && !item.midia.indisponivel && item.baixar) {

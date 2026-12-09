@@ -56,6 +56,7 @@ interface MensagemEntrada {
   tipo: "texto" | "midia";
   texto: string;
   enviada_em: string;
+  historico?: boolean;
   midia?: MidiaEntrada;
 }
 
@@ -95,6 +96,7 @@ function validarMensagem(m: unknown): MensagemEntrada | null {
     tipo: x.tipo === "midia" ? "midia" : "texto",
     texto: textoOk(x.texto, 4000),
     enviada_em: quando.toISOString(),
+    ...(x.historico === true ? { historico: true } : {}),
     ...(midia ? { midia } : {}),
   };
 }
@@ -305,8 +307,8 @@ Deno.serve(async (req) => {
           const maisNova = !atual?.ultima_msg_em || m.enviada_em >= atual.ultima_msg_em;
           await supabase.from("whatsapp_conversas").update({
             ...(maisNova ? { ultima_msg_em: m.enviada_em, ultima_msg_resumo: resumo, ultimo_autor: m.autor } : {}),
-            // a loja respondeu (pelo celular ou pelo CRM): a conversa conta como lida
-            nao_lidas: m.autor === "cliente" ? (atual?.nao_lidas ?? 0) + 1 : 0,
+            // a loja respondeu (pelo celular ou pelo CRM): a conversa conta como lida; histórico antigo não mexe no contador
+            ...(m.historico ? {} : { nao_lidas: m.autor === "cliente" ? (atual?.nao_lidas ?? 0) + 1 : 0 }),
             ...(!atual?.nome && m.nome ? { nome: m.nome } : {}),
           }).eq("id", conversaId);
         }

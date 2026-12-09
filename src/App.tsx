@@ -46,7 +46,7 @@ const queryClient = new QueryClient();
 const ROUTE_ROLES: Record<string, UserRole[]> = {
   "/": ["admin", "socio"],
   "/crm": ["admin"],
-  "/conversas": ["admin"],
+  "/conversas": ["admin", "vendedor"],
   "/comercial/relatorio": ["admin", "socio"],
   "/comercial/relatorio-agendamento": ["admin"],
   "/comercial/calendario": ["admin"],

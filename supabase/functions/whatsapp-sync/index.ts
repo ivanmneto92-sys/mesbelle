@@ -133,17 +133,8 @@ async function garantirConversa(
     const { data: achado } = await supabase.rpc("whatsapp_achar_lead", { _telefone: m.telefone });
     leadId = (achado as string | null) ?? null;
   }
-  // Número novo escrevendo para a loja: vira lead (mesmo comportamento do webhook oficial).
-  // O que a própria loja escreve para um número desconhecido não cria lead.
-  if (!leadId && m.autor === "cliente") {
-    const { data: novo } = await supabase.from("leads").insert({
-      nome: m.nome || `Lead WhatsApp ${m.telefone.slice(-4)}`,
-      telefone: m.telefone,
-      status_funil: "novo_lead",
-      notas_internas: "Origem: WhatsApp",
-    }).select("id").single();
-    leadId = (novo?.id as string | undefined) ?? null;
-  }
+  // Número novo escrevendo para a loja: a conversa aparece no CRM SEM lead; o atendente cria o lead dali
+  // (botão "Criar lead" no painel do cliente), já com nome e telefone preenchidos.
 
   if (!conversaId) {
     const { data: criada, error } = await supabase.from("whatsapp_conversas").upsert(

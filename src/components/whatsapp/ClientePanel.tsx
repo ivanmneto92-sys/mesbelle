@@ -1,18 +1,23 @@
 import { useState } from "react";
 import { addDays, format, setHours, setMinutes, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarPlus, Loader2, UserX } from "lucide-react";
+import { CalendarPlus, Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NovoAgendamentoDialog } from "@/components/agenda/NovoAgendamentoDialog";
-import { useAcoesDoLead, useLeadDaConversa, useProximosAgendamentos } from "@/hooks/useWhatsappLead";
+import { NewLeadModal } from "@/components/crm/NewLeadModal";
+import { useAcoesDoLead, useCriarLeadDaConversa, useLeadDaConversa, useProximosAgendamentos } from "@/hooks/useWhatsappLead";
+import { formatarTelefone } from "@/lib/whatsapp";
 import { TIPO_CONFIG, type TipoAgendamento } from "@/types/agenda";
 import { CRM_KANBAN_COLUMNS, type CrmFunnelStatus } from "@/types/comercial";
 import { FotoContato } from "./FotoContato";
 
 interface Props {
   leadId: string | null;
+  /** conversa aberta (para ligar o lead criado a ela) e nome do contato no WhatsApp */
+  conversaId: string;
+  nomeContato?: string | null;
   telefone: string;
   /** foto de perfil do contato (caminho no bucket) */
   fotoPath?: string | null;
@@ -26,17 +31,32 @@ const quando = (d: Date) => format(d, "EEEE, dd/MM 'às' HH:mm", { locale: ptBR 
 /** Sugestão de horário: amanhã às 10h. */
 const horarioSugerido = () => setMinutes(setHours(startOfDay(addDays(new Date(), 1)), 10), 0);
 
-export function ClientePanel({ leadId, telefone, fotoPath, onSugerirTexto }: Props) {
+export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPath, onSugerirTexto }: Props) {
   const { data: lead, isLoading } = useLeadDaConversa(leadId);
   const { data: proximos = [] } = useProximosAgendamentos(leadId);
   const acoes = useAcoesDoLead();
+  const criarLead = useCriarLeadDaConversa();
+  const [criarAberto, setCriarAberto] = useState(false);
   const [agendar, setAgendar] = useState<{ tipo: TipoAgendamento; inicial: Date } | null>(null);
 
   if (!leadId) {
     return (
-      <div className="flex flex-col items-center gap-2 p-6 text-center text-sm text-muted-foreground">
-        <UserX className="h-8 w-8" />
-        <p>Esta conversa ainda não está ligada a um cliente do CRM.</p>
+      <div className="flex flex-col items-center gap-3 p-6 text-center text-sm text-muted-foreground">
+        <FotoContato path={fotoPath} nome={nomeContato || "Contato"} className="h-16 w-16" />
+        <p className="font-medium text-foreground">{nomeContato || "Contato sem nome"}</p>
+        <p>Esta conversa ainda não é de um cliente do CRM.</p>
+        <Button onClick={() => setCriarAberto(true)}>
+          <UserPlus className="mr-1.5 h-4 w-4" /> Criar lead
+        </Button>
+        <NewLeadModal
+          open={criarAberto}
+          onClose={() => setCriarAberto(false)}
+          inicial={{ nome: nomeContato ?? "", telefone: formatarTelefone(telefone) }}
+          onSave={async (dados) => {
+            await criarLead(conversaId, dados);
+            return null;
+          }}
+        />
       </div>
     );
   }

@@ -51,7 +51,7 @@ const rowToLead = (r: LeadRow): Lead => ({
   enviadoComercial: r.enviado_comercial,
   criadoPor: r.criado_por ?? null, atendidoPor: r.atendido_por ?? null,
 });
-const leadPatchToRow = (p: Partial<Lead>): Record<string, unknown> => {
+export const leadPatchToRow = (p: Partial<Lead>): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
   if (p.nome !== undefined) out.nome = p.nome;
   if (p.telefone !== undefined) out.telefone = p.telefone;

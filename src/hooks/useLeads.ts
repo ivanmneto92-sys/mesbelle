@@ -430,11 +430,16 @@ export function useLeads(range?: DateRange) {
     const vendedorId = await currentUserId();
     let negocio = negocios.find((n) => n.clienteId === lead.id && n.statusNegociacao !== "cancelado");
     if (negocio) {
-      await supabase.from("negocios").update({
+      const { error: negErr } = await supabase.from("negocios").update({
         cliente_nome: nome, cliente_cpf: cpf, vestido_nome: params.produtoDescricao,
         valor_negociado: params.valor, metodo_pagamento: params.metodoPagamento,
         status_negociacao: "aprovado",
       }).eq("id", negocio.id);
+      // ex.: venda já aprovada com outro valor — só admin altera; não gera contrato divergente do negócio
+      if (negErr) {
+        toast.error("Não foi possível atualizar a venda: " + negErr.message);
+        return null;
+      }
       negocio = { ...negocio, clienteNome: nome, clienteCpf: cpf, vestidoNome: params.produtoDescricao, valorNegociado: params.valor, metodoPagamento: params.metodoPagamento, statusNegociacao: "aprovado" };
       setNegocios((prev) => prev.map((n) => n.id === negocio!.id ? negocio! : n));
     } else {

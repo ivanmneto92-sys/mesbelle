@@ -21,7 +21,6 @@ interface DadosContratoAssinado {
   dataEvento: string;
   valor: string;
   dataAssinatura?: string;
-  emailsAdmin: string | string[];
 }
 
 interface DadosAgendamentoConfirmado {
@@ -30,20 +29,17 @@ interface DadosAgendamentoConfirmado {
   data: string;
   hora: string;
   nomeConsultora?: string;
-  emailsAdmin: string | string[];
 }
 
 interface DadosRetiradaAmanha {
   nomeCliente: string;
   nomePeca: string;
   dataEvento: string;
-  emailsAdmin: string | string[];
 }
 
 interface DadosDevolucaoHoje {
   nomeCliente: string;
   nomePeca: string;
-  emailsAdmin: string | string[];
 }
 
 type NotificacaoBody =
@@ -71,6 +67,13 @@ Deno.serve(async (req) => {
     );
     const { data: { user: caller }, error: authErr } = await callerClient.auth.getUser();
     if (authErr || !caller) return json({ error: "Não autorizado" }, 401);
+
+    // Só a equipe (admin/vendedor) dispara avisos, e eles vão SEMPRE para os admins cadastrados:
+    // a lista de destinatários nunca vem do navegador (antes, qualquer conta logada mandava e-mail
+    // com a marca da loja para qualquer endereço).
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: podeEscrever } = await admin.rpc("can_write_crm", { _user_id: caller.id });
+    if (podeEscrever !== true) return json({ error: "Sem permissão" }, 403);
 
     const { tipo, dados } = (await req.json()) as NotificacaoBody;
     if (!tipo || !dados) return json({ error: "tipo e dados são obrigatórios" }, 400);
@@ -182,22 +185,23 @@ Deno.serve(async (req) => {
         `);
         break;
 
-      default: {
-        const tipoRecebido: string = tipo;
-        return json({ error: `Tipo desconhecido: ${tipoRecebido}` }, 400);
-      }
+      default:
+        return json({ error: "Tipo desconhecido" }, 400);
     }
 
-    const destinatarios = dados.emailsAdmin
-      ? (Array.isArray(dados.emailsAdmin) ? dados.emailsAdmin : [dados.emailsAdmin])
-      : [];
-    if (destinatarios.length === 0) return json({ error: "emailsAdmin não informado" }, 400);
+    const { data: papeis } = await admin.from("user_roles").select("user_id").eq("role", "admin");
+    const destinatarios: string[] = [];
+    for (const p of papeis ?? []) {
+      const { data } = await admin.auth.admin.getUserById(p.user_id);
+      if (data?.user?.email) destinatarios.push(data.user.email);
+    }
+    if (destinatarios.length === 0) return json({ error: "Nenhum admin com e-mail cadastrado" }, 500);
 
     await enviarEmail({ para: destinatarios, assunto, html });
 
-    return json({ success: true, tipo, enviado_para: destinatarios });
+    return json({ success: true, tipo, enviados: destinatarios.length });
   } catch (err) {
     console.error("[enviar-notificacao]", err);
-    return json({ error: err instanceof Error ? err.message : "Erro interno" }, 500);
+    return json({ error: "Erro interno" }, 500);
   }
 });

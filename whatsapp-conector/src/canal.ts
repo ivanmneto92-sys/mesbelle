@@ -162,6 +162,9 @@ export class CanalBaileys implements CanalWa {
   private readonly meusIds = new Set<string>();
   private readonly jids = new Map<string, string>();
   private readonly vistas = new Set<string>();
+  /** Nomes dos contatos por telefone: agenda do celular (preferido) e nome do perfil do WhatsApp. */
+  private readonly nomesAgenda = new Map<string, string>();
+  private readonly nomesPerfil = new Map<string, string>();
 
   aoEntrada?: (e: Entrada) => void;
   aoQr?: (qr: string) => void;
@@ -256,7 +259,10 @@ export class CanalBaileys implements CanalWa {
       void this.tratarLote(sock, messages, false, new Map());
     });
     // Histórico entregue pelo WhatsApp logo após o pareamento (só acontece uma vez, por isso os números precisam estar liberados ANTES).
+    sock.ev.on("contacts.upsert", (cs) => this.registrarContatos(cs));
+    sock.ev.on("contacts.update", (cs) => this.registrarContatos(cs));
     sock.ev.on("messaging-history.set", ({ messages, contacts, lidPnMappings, progress }) => {
+      this.registrarContatos(contacts ?? []);
       // chats por LID (identificador interno) vêm sem telefone: o WhatsApp manda a tabela LID → telefone junto
       const mapa = new Map<string, string>();
       for (const x of lidPnMappings ?? []) mapa.set(x.lid, x.pn);
@@ -268,6 +274,18 @@ export class CanalBaileys implements CanalWa {
       void this.tratarLote(sock, messages, true, mapa).then((r) =>
         log(`histórico recebido: ${messages.length} mensagem(ns)${progress != null ? ` (${progress}%)` : ""}; ${r.semNumero} sem número do contato (ignoradas)`));
     });
+  }
+
+  /** Guarda os nomes dos contatos (vêm no histórico e em atualizações) para batizar conversas sem pushName. */
+  private registrarContatos(contatos: ReadonlyArray<{ id?: string | null; phoneNumber?: string | null; name?: string | null; notify?: string | null; verifiedName?: string | null }>): void {
+    for (const c of contatos) {
+      const tel = digitosDoEndereco(c.phoneNumber) ?? (c.id && isPnUser(c.id) ? digitosDoEndereco(c.id) : null);
+      if (!tel) continue;
+      const agenda = c.name?.trim();
+      const perfil = (c.notify ?? c.verifiedName)?.trim();
+      if (agenda) this.nomesAgenda.set(tel, agenda);
+      if (perfil) this.nomesPerfil.set(tel, perfil);
+    }
   }
 
   /** Telefone de um chat por LID: pela tabela recebida ou pela que o Baileys guarda; null se o WhatsApp não revelou. */
@@ -318,7 +336,7 @@ export class CanalBaileys implements CanalWa {
     this.aoEntrada?.({
       mid: m.key.id,
       telefone,
-      nome: m.key.fromMe ? undefined : m.pushName?.trim() || undefined,
+      nome: this.nomesAgenda.get(telefone) || (m.key.fromMe ? undefined : m.pushName?.trim()) || this.nomesPerfil.get(telefone) || undefined,
       fromMe: !!m.key.fromMe,
       tipo: conteudo.tipo,
       texto: conteudo.texto,

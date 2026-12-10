@@ -35,7 +35,7 @@ export interface ConversaWhatsapp {
   /** foto de perfil do contato no bucket (null = sem foto) */
   foto_path?: string | null;
   /** etapa do funil do cliente ligado (null = sem cliente ou sem acesso) */
-  lead?: { status_funil: string } | null;
+  lead?: { nome?: string | null; status_funil: string } | null;
 }
 
 export interface MensagemWhatsapp {
@@ -129,8 +129,9 @@ export function formatarTelefone(t: string): string {
   return t;
 }
 
-export function nomeDaConversa(c: Pick<ConversaWhatsapp, "nome" | "telefone">): string {
-  return c.nome?.trim() || "Contato sem nome"; // a tela não mostra telefone
+export function nomeDaConversa(c: Pick<ConversaWhatsapp, "nome" | "telefone"> & { lead?: { nome?: string | null } | null }): string {
+  // nome do lead (CRM) primeiro; depois o do WhatsApp; a tela não mostra telefone
+  return c.lead?.nome?.trim() || c.nome?.trim() || "Contato sem nome";
 }
 
 /** "14:32" hoje, "Ontem", "seg" na semana, "12/11" depois. */

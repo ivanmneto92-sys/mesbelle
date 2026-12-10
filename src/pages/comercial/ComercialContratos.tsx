@@ -3,15 +3,15 @@ import { useLocation } from "react-router-dom";
 import { SEO } from "@/components/SEO";
 import { ScrollText } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLeads } from "@/hooks/useLeads";
 import { useAcervo } from "@/hooks/useAcervo";
-import { useAuth } from "@/contexts/AuthContext";
 import { ContratosTab } from "@/components/comercial/ContratosTab";
 
 const ComercialContratos = () => {
   const {
     leads, contratos, negocios,
-    gerarContratoDireto, assinarContrato, gerarLinkAssinatura,
+    gerarContratoDireto, excluirContrato, assinarContrato, gerarLinkAssinatura,
     cancelarPreVenda, aprovarSemAssinatura,
   } = useLeads();
   const { vestidos } = useAcervo();
@@ -33,6 +33,7 @@ const ComercialContratos = () => {
           vestidos={vestidos}
           isAdmin={user?.role === "admin"}
           onGerarContratoDoLead={gerarContratoDireto}
+          onExcluir={user?.role === "admin" ? excluirContrato : undefined}
           onAssinar={assinarContrato}
           onGerarLink={gerarLinkAssinatura}
           onCancelarPreVenda={cancelarPreVenda}

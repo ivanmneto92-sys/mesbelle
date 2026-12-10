@@ -21,9 +21,11 @@ interface ClienteDetailPanelProps {
   onUpdateMedidas: (leadId: string, data: Omit<MedidasCliente, "leadId">) => boolean | Promise<boolean | undefined> | undefined;
   /** Abre outro cadastro (quando o telefone/e-mail/CPF editado já é de outra cliente). */
   onAbrirLead?: (leadId: string) => void;
+  /** Abre a conversa do lead na aba Conversas (WhatsApp dentro do CRM). */
+  onConversar?: (leadId: string) => void;
 }
 
-export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead, onUpdateMedidas, onAbrirLead }: ClienteDetailPanelProps) {
+export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead, onUpdateMedidas, onAbrirLead, onConversar }: ClienteDetailPanelProps) {
   const [activeSection, setActiveSection] = useState<"dados" | "medidas" | "notas" | "historico">("dados");
   const [editData, setEditData] = useState<Partial<Lead>>({});
   const [editMedidas, setEditMedidas] = useState<Omit<MedidasCliente, "leadId">>({
@@ -154,6 +156,11 @@ export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead,
                     <MessageCircle className="h-4 w-4 text-green-600" />
                   </a>
                 </Button>
+                {onConversar && (
+                  <Button size="sm" variant="outline" onClick={() => onConversar(lead.id)}>
+                    Conversar no CRM
+                  </Button>
+                )}
               </div>
             </div>
             <div>

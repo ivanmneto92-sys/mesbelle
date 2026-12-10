@@ -141,6 +141,7 @@ export function usePermissoes() {
 export const routePermissionMap: Record<string, keyof RolePermissoes> = {
   "/": "dashboard",
   "/crm": "crm",
+  "/conversas": "crm",
   "/comercial": "comercial",
   "/comercial/relatorio": "comercial",
   "/comercial/relatorio-agendamento": "comercial",

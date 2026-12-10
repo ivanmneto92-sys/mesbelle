@@ -82,7 +82,7 @@ export interface Negocio {
   dataEvento: string;
   criadoEm: string;
   vendedorId?: string | null;
-  tipoNegocio?: string;
+  tipoNegocio?: "aluguel" | "primeiro_aluguel";
   aprovadoEm?: string | null;
   reservaExpiraEm?: string | null;
   aprovadoSemAssinaturaMotivo?: string | null;

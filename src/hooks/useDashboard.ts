@@ -5,7 +5,6 @@ import type { DateRange } from "@/hooks/useDateRange";
 // Status que o lead recebe quando a venda fecha (fechar_venda() no banco).
 // Antes a conversão procurava "convertido/fechado/aprovado", que nunca
 // existiram no funil — o KPI ficava sempre em 0%.
-const STATUS_CONVERTIDO = ["compareceu_alugou"];
 
 // Limites do dia no fuso de Brasília. Sem o fuso, o Postgres lia
 // "2026-11-19T00:00:00" como UTC e tudo depois das 21h caía no dia seguinte.
@@ -62,6 +61,11 @@ const monthStart = () => {
   const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
 };
 
+// Lead convertido = já alugou: status "compareceu_alugou" (o único status de
+// fechamento que existe no funil) ou marcado como enviado ao comercial.
+const foiConvertido = (l: { status_funil: string; enviado_comercial: boolean }) =>
+  l.status_funil === "compareceu_alugou" || l.enviado_comercial === true;
+
 export function useDashboard(range: DateRange) {
   const [kpis, setKpis] = useState<DashboardKpi>(emptyKpi);
   const [loading, setLoading] = useState(true);
@@ -77,11 +81,11 @@ export function useDashboard(range: DateRange) {
     ] = await Promise.all([
       supabase.from("transacoes_financeiras").select("valor, data, tipo").gte("data", ontem).lte("data", hoje).eq("tipo", "entrada"),
       supabase.from("leads").select("id", { count: "exact", head: true }).eq("criado_em", hoje),
-      supabase.from("leads").select("id, status_funil, criado_em").gte("criado_em", ms),
+      supabase.from("leads").select("id, status_funil, enviado_comercial, criado_em").gte("criado_em", ms),
       supabase.from("alugueis_logistica").select("id, status_logistica"),
       // KPIs do período selecionado
       supabase.from("transacoes_financeiras").select("valor, data, tipo").gte("data", range.from).lte("data", range.to),
-      supabase.from("leads").select("id, nome, status_funil, criado_em").gte("criado_em", range.from).lte("criado_em", range.to),
+      supabase.from("leads").select("id, nome, status_funil, enviado_comercial, criado_em").gte("criado_em", range.from).lte("criado_em", range.to),
       // Agendamentos: só conta tipo "visita" — é o indicador comercial de
       // quantas clientes novas vieram conhecer o ateliê; prova, retirada,
       // ajuste e devolução são agendamentos de quem já comprou, não leads em
@@ -116,8 +120,8 @@ export function useDashboard(range: DateRange) {
     const entregasAtrasadas = logistica.filter(l => l.status_logistica === "atrasado").length;
 
     // KPI: Conversão do mês
-    const leadsMes = (leadsMesRes.data ?? []) as Array<{ status_funil: string }>;
-    const convertidosMes = leadsMes.filter(l => STATUS_CONVERTIDO.includes(l.status_funil)).length;
+    const leadsMes = (leadsMesRes.data ?? []) as Array<{ status_funil: string; enviado_comercial: boolean }>;
+    const convertidosMes = leadsMes.filter(foiConvertido).length;
     const conversaoMes = leadsMes.length > 0 ? (convertidosMes / leadsMes.length) * 100 : 0;
 
     // === KPIs do período selecionado ===
@@ -125,9 +129,8 @@ export function useDashboard(range: DateRange) {
     const faturamentoPeriodo = txPeriodo.filter(t => t.tipo === "entrada").reduce((s, t) => s + Number(t.valor), 0);
     const despesasPeriodo = txPeriodo.filter(t => t.tipo === "saida").reduce((s, t) => s + Number(t.valor), 0);
 
-    const leadsPeriodo = (leadsPeriodoRes.data ?? []) as Array<{ id: string; nome: string; status_funil: string; criado_em: string }>;
+    const leadsPeriodo = (leadsPeriodoRes.data ?? []) as Array<{ id: string; nome: string; status_funil: string; enviado_comercial: boolean; criado_em: string }>;
     const volumeLeads = leadsPeriodo.length;
-    const convertidosPeriodo = leadsPeriodo.filter(l => STATUS_CONVERTIDO.includes(l.status_funil)).length;
     const leadsLista: LeadResumo[] = leadsPeriodo
       .map((l) => ({ id: l.id, nome: l.nome, statusFunil: l.status_funil, criadoEm: l.criado_em }))
       .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
@@ -154,6 +157,18 @@ export function useDashboard(range: DateRange) {
       if (!v.lead_id) return true;
       return primeiraVisitaPorLead.get(v.lead_id) === v.data_hora;
     });
+    // Conversão por agendamento: das visitas novas do período, quantas já
+    // viraram aluguel (lead convertido). Antes dividia leads convertidos por
+    // visitas — populações diferentes — e o filtro de status nunca batia.
+    const leadIdsVisitaNova = visitasNovoCliente.map((v) => v.lead_id).filter((id): id is string => !!id);
+    let convertidosPeriodo = 0;
+    if (leadIdsVisitaNova.length > 0) {
+      const { data: leadsVisita } = await supabase
+        .from("leads")
+        .select("id, status_funil, enviado_comercial")
+        .in("id", leadIdsVisitaNova);
+      convertidosPeriodo = ((leadsVisita ?? []) as Array<{ status_funil: string; enviado_comercial: boolean }>).filter(foiConvertido).length;
+    }
     const agendamentosLista: AgendamentoNovoCliente[] = visitasNovoCliente
       .map((v) => ({ id: v.id, clienteNome: v.cliente_nome, dataHora: v.data_hora }))
       .sort((a, b) => b.dataHora.localeCompare(a.dataHora));

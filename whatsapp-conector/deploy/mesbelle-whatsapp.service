@@ -1,0 +1,24 @@
+# systemd (alternativa ao Docker). Instalado por deploy/instalar-vps.sh em /etc/systemd/system/.
+[Unit]
+Description=Conector do WhatsApp - Més Belle
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mesbelle
+WorkingDirectory=/opt/mesbelle/whatsapp-conector
+EnvironmentFile=/opt/mesbelle/whatsapp-conector/.env
+ExecStart=/usr/bin/npx tsx src/index.ts
+Restart=always
+RestartSec=5
+# endurece o serviço: só escreve na pasta do conector
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/mesbelle/whatsapp-conector
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

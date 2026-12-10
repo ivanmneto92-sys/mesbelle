@@ -4,6 +4,7 @@ import { ChevronRight, Home } from "lucide-react";
 const ROUTE_LABELS: Record<string, string> = {
   "/": "Dashboard",
   "/crm": "CRM",
+  "/conversas": "Conversas",
   "/comercial": "Comercial",
   "/comercial/relatorio": "Relatório Comercial",
   "/comercial/relatorio-agendamento": "Relatório Agendamento",

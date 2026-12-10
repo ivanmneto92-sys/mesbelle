@@ -54,9 +54,17 @@ function mapRow(row: AgendamentoRow): Agendamento {
 // auth.users, que não é exposto pela API) — o nome da funcionária é
 // resolvido no componente a partir da lista de useFuncionarios (admin-only).
 
-export function useAgenda(dataInicio: Date, dataFim: Date, funcionariaId?: string | null) {
+export function useAgenda(
+  dataInicio: Date,
+  dataFim: Date,
+  funcionariaId?: string | null,
+  // A agenda é compartilhada entre as funcionárias: agendamentos sem
+  // funcionária atribuída (ex: importados do Google Agenda) devem aparecer
+  // para todas, e não sumir de "Minha Agenda" até alguém ser atribuída.
+  incluirSemFuncionaria = false,
+) {
   return useQuery({
-    queryKey: ["agenda", dataInicio.toISOString(), dataFim.toISOString(), funcionariaId ?? null],
+    queryKey: ["agenda", dataInicio.toISOString(), dataFim.toISOString(), funcionariaId ?? null, incluirSemFuncionaria],
     queryFn: async () => {
       let query = supabase
         .from("agendamentos")
@@ -66,7 +74,9 @@ export function useAgenda(dataInicio: Date, dataFim: Date, funcionariaId?: strin
         .order("data_hora", { ascending: true });
 
       if (funcionariaId) {
-        query = query.eq("funcionaria_id", funcionariaId);
+        query = incluirSemFuncionaria
+          ? query.or(`funcionaria_id.eq.${funcionariaId},funcionaria_id.is.null`)
+          : query.eq("funcionaria_id", funcionariaId);
       }
 
       const { data, error } = await query;
@@ -82,20 +92,21 @@ export function useAgenda(dataInicio: Date, dataFim: Date, funcionariaId?: strin
   });
 }
 
-export function useAgendaDia(data: Date, funcionariaId?: string | null) {
-  return useAgenda(startOfDay(data), endOfDay(data), funcionariaId);
+export function useAgendaDia(data: Date, funcionariaId?: string | null, incluirSemFuncionaria = false) {
+  return useAgenda(startOfDay(data), endOfDay(data), funcionariaId, incluirSemFuncionaria);
 }
 
-export function useAgendaSemana(data: Date, funcionariaId?: string | null) {
+export function useAgendaSemana(data: Date, funcionariaId?: string | null, incluirSemFuncionaria = false) {
   return useAgenda(
     startOfWeek(data, { weekStartsOn: 0 }),
     endOfWeek(data, { weekStartsOn: 0 }),
     funcionariaId,
+    incluirSemFuncionaria,
   );
 }
 
-export function useAgendaMes(data: Date, funcionariaId?: string | null) {
-  return useAgenda(startOfMonth(data), endOfMonth(data), funcionariaId);
+export function useAgendaMes(data: Date, funcionariaId?: string | null, incluirSemFuncionaria = false) {
+  return useAgenda(startOfMonth(data), endOfMonth(data), funcionariaId, incluirSemFuncionaria);
 }
 
 /**
@@ -105,17 +116,23 @@ export function useAgendaMes(data: Date, funcionariaId?: string | null) {
  * lhe é permitido (funcionário vê tudo para poder colaborar; um card sem
  * funcionaria_id atribuída não deve ficar invisível).
  */
-export function useAgendaKanban() {
+export function useAgendaKanban(periodo?: { from?: Date; to?: Date }) {
   // Ancorado no início do dia de hoje — se recalculássemos com `new Date()`
   // diretamente, a queryKey (que inclui os limites em ISO) mudaria a cada
   // render, e a query nunca "assentaria": toda vez que os dados chegassem, o
   // componente re-renderizaria, geraria uma chave nova (agora com milissegundos
   // diferentes) e a tela voltaria a mostrar vazia enquanto a nova busca corria.
   const inicioDeHoje = startOfDay(new Date()).getTime();
+  const periodoDe = periodo?.from ? startOfDay(periodo.from).getTime() : null;
+  const periodoAte = periodo?.from ? endOfDay(periodo.to ?? periodo.from).getTime() : null;
   const { dataInicio, dataFim } = useMemo(() => {
+    // Período escolhido no filtro de calendário: busca exatamente o intervalo.
+    if (periodoDe !== null && periodoAte !== null) {
+      return { dataInicio: new Date(periodoDe), dataFim: new Date(periodoAte) };
+    }
     const hoje = new Date(inicioDeHoje);
     return { dataInicio: subDays(hoje, 90), dataFim: addDays(hoje, 90) };
-  }, [inicioDeHoje]);
+  }, [inicioDeHoje, periodoDe, periodoAte]);
   return useAgenda(dataInicio, dataFim);
 }
 
@@ -142,6 +159,10 @@ export function useCriarAgendamento() {
         p_vestido_id: payload.vestidoId ?? null,
         p_funcionaria_id: payload.funcionariaId ?? null,
         p_observacoes: payload.observacoes ?? null,
+        p_cpf: payload.cpf ?? null,
+        p_endereco: payload.endereco ?? null,
+        p_tipo_evento: payload.tipoEvento ?? null,
+        p_data_evento: payload.dataEvento ?? null,
       });
       if (error) throw error;
       return data;
@@ -170,8 +191,11 @@ export function useEditarAgendamento() {
       if (payload.funcionariaId !== undefined) update.funcionaria_id = payload.funcionariaId || null;
       if (payload.observacoes !== undefined) update.observacoes = payload.observacoes || null;
 
-      const { error } = await supabase.from("agendamentos").update(update).eq("id", id);
+      // .select() para saber se alguma linha mudou: quando a RLS bloqueia, o
+      // Supabase devolve 0 linhas SEM erro — antes isso virava "atualizado!".
+      const { data, error } = await supabase.from("agendamentos").update(update).eq("id", id).select("id");
       if (error) throw error;
+      if (!data || data.length === 0) throw new Error("Sem permissão para alterar este agendamento.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["agenda"] });
@@ -185,8 +209,9 @@ export function useMoverKanban() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, status }: { id: string; status: StatusAgendamento }) => {
-      const { error } = await supabase.from("agendamentos").update({ status }).eq("id", id);
+      const { data, error } = await supabase.from("agendamentos").update({ status }).eq("id", id).select("id");
       if (error) throw error;
+      if (!data || data.length === 0) throw new Error("Sem permissão para alterar este agendamento.");
     },
     // Atualização otimista — o card se move imediatamente, sem esperar o servidor.
     onMutate: async ({ id, status }) => {
@@ -211,8 +236,9 @@ export function useExcluirAgendamento() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("agendamentos").delete().eq("id", id);
+      const { data, error } = await supabase.from("agendamentos").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!data || data.length === 0) throw new Error("Sem permissão para excluir este agendamento.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["agenda"] });

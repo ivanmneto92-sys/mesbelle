@@ -1175,14 +1175,18 @@ export type Database = {
           p_cliente_email: string | null
           p_cliente_nome: string
           p_cliente_telefone: string | null
+          p_cpf?: string | null
+          p_data_evento?: string | null
           p_data_hora: string
           p_duracao_minutos: number
+          p_endereco?: string | null
           p_funcionaria_id: string | null
           p_lead_id: string | null
           p_negocio_id: string | null
           p_observacoes: string | null
           p_reserva_id: string | null
           p_tipo: string
+          p_tipo_evento?: string | null
           p_vestido_id: string | null
         }
         Returns: {

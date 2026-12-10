@@ -54,8 +54,8 @@ Deno.serve(async (req) => {
     if (contrato.status_assinatura !== "assinado") return json({ error: "contrato ainda não assinado" }, 400);
     if (contrato.email_enviado_em) return json({ ok: true, skipped: "ja_enviado" });
 
-    // Contrato assinado na loja sem link: cria um link permanente só para a
-    // cliente ver o contrato e baixar o PDF.
+    // Contrato assinado na loja sem link: cria um link só para a cliente ver o
+    // contrato e baixar o PDF (vale 30 dias após a assinatura: get_contrato_by_token).
     let linkToken = contrato.signing_token as string | null;
     if (!linkToken) {
       linkToken = crypto.randomUUID();
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
             ${tabela}
             ${botaoCTA("Ver contrato e baixar o PDF", linkContrato)}
             <p style="color:#9ca3af;font-size:13px;margin:16px 0 0;">
-              Guarde este e-mail — o link acima leva você de volta ao contrato assinado, de onde é possível baixar o PDF a qualquer momento.
+              Baixe o PDF e guarde com você: por segurança, o link acima funciona por 30 dias após a assinatura. Depois disso, é só pedir uma cópia ao ateliê.
             </p>`),
         });
         resultado.cliente = "enviado";

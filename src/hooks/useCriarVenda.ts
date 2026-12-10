@@ -73,6 +73,7 @@ export function useCriarVenda() {
             ? `Desconto aplicado: ${desconto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
             : undefined,
           dataEvento: dataEvento || undefined,
+          tipoNegocio,
         });
 
       const reserva = (item: ItemCarrinho) => ({

@@ -52,7 +52,7 @@ const rowToLead = (r: LeadRow): Lead => ({
   enviadoComercial: r.enviado_comercial,
   criadoPor: r.criado_por ?? null, atendidoPor: r.atendido_por ?? null,
 });
-const leadPatchToRow = (p: Partial<Lead>): Record<string, unknown> => {
+export const leadPatchToRow = (p: Partial<Lead>): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
   if (p.nome !== undefined) out.nome = p.nome;
   if (p.telefone !== undefined) out.telefone = p.telefone;
@@ -116,7 +116,8 @@ const rowToNegocio = (r: NegocioRow): Negocio => ({
   desconto: Number(r.desconto), metodoPagamento: r.metodo_pagamento,
   statusNegociacao: r.status_negociacao as StatusNegociacao,
   dataEvento: r.data_evento, criadoEm: r.criado_em, vendedorId: r.vendedor_id ?? null,
-  tipoNegocio: r.tipo_negocio ?? undefined, aprovadoEm: r.aprovado_em ?? null,
+  tipoNegocio: r.tipo_negocio === "primeiro_aluguel" ? "primeiro_aluguel" : "aluguel",
+  aprovadoEm: r.aprovado_em ?? null,
   reservaExpiraEm: r.reserva_expira_em ?? null,
   aprovadoSemAssinaturaMotivo: r.aprovado_sem_assinatura_motivo ?? null,
 });
@@ -400,6 +401,7 @@ export function useLeads(range?: DateRange) {
         formaPagamento: negocio.metodoPagamento || "—",
         observacoesPagamento: negocio.desconto > 0 ? `Desconto aplicado: ${negocio.desconto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` : undefined,
         dataEvento: negocio.dataEvento,
+        tipoNegocio: negocio.tipoNegocio,
       }),
       vendedor_id: vendedorId,
       signing_token: crypto.randomUUID(),
@@ -528,6 +530,24 @@ export function useLeads(range?: DateRange) {
     }
   }, [contratos]);
 
+  // Só admin consegue (RLS). Contrato assinado nunca é excluído por aqui.
+  const excluirContrato = useCallback(async (contratoId: string): Promise<boolean> => {
+    const alvo = contratos.find((c) => c.id === contratoId);
+    if (!alvo) return false;
+    if (alvo.statusAssinatura === "assinado") {
+      toast.error("Contrato assinado não pode ser excluído.");
+      return false;
+    }
+    const { data, error } = await supabase.from("contratos").delete().eq("id", contratoId).select("id");
+    if (error || !data || data.length === 0) {
+      toast.error("Não foi possível excluir o contrato" + (error ? ": " + error.message : " (sem permissão)."));
+      return false;
+    }
+    setContratos((prev) => prev.filter((c) => c.id !== contratoId));
+    toast.success("Contrato excluído.");
+    return true;
+  }, [contratos]);
+
   // Assinatura presencial (iPad na loja). Vai pelo banco
   // (assinar_contrato_presencial): é a assinatura que fecha a venda —
   // financeiro, comissão, Produção, Logística — numa única transação.
@@ -578,7 +598,7 @@ export function useLeads(range?: DateRange) {
   return {
     leads, addLead, updateLeadStatus, updateLead,
     medidas, updateMedidas, getMedidas,
-    contratos, addContrato, addContratoFromNegocio, gerarContratoDireto, updateContratoStatus, assinarContrato, gerarLinkAssinatura,
+    contratos, addContrato, addContratoFromNegocio, gerarContratoDireto, updateContratoStatus, excluirContrato, assinarContrato, gerarLinkAssinatura,
     negocios, enviarParaComercial, updateNegocio, aprovarFechamento, cancelarPreVenda, aprovarSemAssinatura,
     getLeadsByStatus,
   };

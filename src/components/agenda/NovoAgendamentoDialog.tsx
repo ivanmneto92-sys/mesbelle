@@ -14,6 +14,8 @@ import { Trash2, Check, ChevronsUpDown, X, CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Agendamento, NovoAgendamento, TipoAgendamento, TIPO_CONFIG } from "@/types/agenda";
 import { capitalizarPrimeiraLetra } from "@/lib/formatters";
+import { useVerificarCliente } from "@/hooks/useVerificarCliente";
+import { AvisoClienteExistente } from "@/components/crm/AvisoClienteExistente";
 import { useCriarAgendamento, useEditarAgendamento, useExcluirAgendamento } from "@/hooks/useAgenda";
 import { useLeadsBusca } from "@/hooks/useLeadsBusca";
 import { useAcervo } from "@/hooks/useAcervo";
@@ -129,6 +131,15 @@ export function NovoAgendamentoDialog({
     // leadInicial/tipoInicial entram só pelo valor (o objeto muda a cada render e apagaria o que foi digitado)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agendamentoEditar, dataHoraInicial, aberto, funcionariaIdFixo, leadInicial?.id, tipoInicial]);
+
+  // Um telefone = um cadastro. Se o telefone (ou e-mail) digitado já
+  // pertence a uma cliente, o agendamento vai para o cadastro dela — o banco
+  // garante isso em criar_agendamento_com_lead; aqui só avisamos e
+  // oferecemos preencher com os dados dela.
+  const { existentes: clientesExistentes } = useVerificarCliente({
+    telefone: leadId ? "" : telefone,
+    email: leadId ? "" : email,
+  });
 
   // Cliente novo = criação sem lead selecionado: o banco cria o lead junto, então
   // os dados mínimos do lead (nome e telefone) são
@@ -415,6 +426,14 @@ export function NovoAgendamentoDialog({
             </div>
           </div>
 
+          <AvisoClienteExistente
+            existentes={clientesExistentes}
+            rotuloAcao="Usar este cadastro"
+            onAbrir={(id) => {
+              const lead = (leads ?? []).find((l) => l.id === id);
+              if (lead) handleSelecionarLead(lead);
+            }}
+          />
           {criaLeadNovo && (
             <>
               <div className="grid grid-cols-2 gap-3">

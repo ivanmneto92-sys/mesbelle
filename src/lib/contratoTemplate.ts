@@ -10,23 +10,13 @@ import { supabase } from "@/integrations/supabase/client";
 // Número sequencial do contrato (ex: MB-2610-003) — compartilhado por todo
 // lugar que grava um contrato, pra nunca ter dois pontos do código gerando
 // a mesma sequência numa corrida.
+// Número sequencial do mês (MB-AAMM-NNN), gerado no banco: lá a contagem
+// enxerga todos os contratos (no navegador a RLS escondia os de outras
+// vendedoras e o número podia se repetir) e é feita com trava.
 export async function gerarNumeroContrato(): Promise<string> {
-  const now = new Date();
-  const yy = String(now.getFullYear()).slice(-2);
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const prefixo = `MB-${yy}${mm}-`;
-  // Usa o maior número já emitido no mês (e não a contagem de contratos):
-  // contar quebra quando um contrato é excluído, repetindo um número existente
-  // e violando a unicidade de contratos.numero.
-  const { data } = await supabase
-    .from("contratos")
-    .select("numero")
-    .like("numero", `${prefixo}%`);
-  const maior = (data ?? []).reduce((max, r) => {
-    const n = parseInt(String(r.numero).slice(prefixo.length), 10);
-    return Number.isFinite(n) && n > max ? n : max;
-  }, 0);
-  return `${prefixo}${String(maior + 1).padStart(3, "0")}`;
+  const { data, error } = await supabase.rpc("gerar_numero_contrato");
+  if (error || !data) throw new Error("Não foi possível gerar o número do contrato: " + (error?.message ?? ""));
+  return data as string;
 }
 
 export interface DadosContrato {

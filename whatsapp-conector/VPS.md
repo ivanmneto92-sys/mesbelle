@@ -62,7 +62,7 @@ Escolha **uma**:
 
 ## Cuidados com o WhatsApp
 - **O número precisa estar no WhatsApp/WhatsApp Business normal.** Número na Cloud API (Meta) não conecta aparelho:
-  migre-o antes (e depois pode apagar o webhook `whatsapp-webhook`).
+  migre-o antes. (O antigo webhook `whatsapp-webhook` da Cloud API foi removido em 10/12/2026.)
 - Conexão não oficial (Baileys): sem envio em massa nem disparos. O CRM só envia o que um atendente manda
   (limite diário 80, no máximo 3 na fila, pausas aleatórias). Não conectar conta verificada.
 - IP de datacenter é mais visado: se desconectar com frequência (código 403 no log), abra o app no celular e veja se há aviso.

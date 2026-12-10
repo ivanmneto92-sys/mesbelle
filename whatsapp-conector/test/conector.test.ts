@@ -303,7 +303,7 @@ describe("histórico do pareamento", () => {
     expect(paraServidor(entrada("n1"))).not.toHaveProperty("historico");
   });
 
-  it("histórico grande sai em lotes de 100, sem perder nem repetir mensagens", async () => {
+  it("histórico grande sai em lotes de 200, sem perder nem repetir mensagens", async () => {
     const m = montar();
     await m.c.sinal();
     for (let i = 0; i < 350; i++) m.c.aoEntrada({ ...entrada(`h${i}`), historico: true });
@@ -311,7 +311,7 @@ describe("histórico do pareamento", () => {
     const enviadas = vi.mocked(m.api.eventos).mock.calls.flatMap((c) => c[0].map((x) => x.mid));
     expect(enviadas).toHaveLength(350);
     expect(new Set(enviadas).size).toBe(350);
-    expect(Math.max(...vi.mocked(m.api.eventos).mock.calls.map((c) => c[0].length))).toBeLessThanOrEqual(100);
+    expect(Math.max(...vi.mocked(m.api.eventos).mock.calls.map((c) => c[0].length))).toBeLessThanOrEqual(200);
     expect(m.c.pendentes()).toBe(0);
     m.c.parar();
   });

@@ -152,8 +152,14 @@ async function garantirConversa(
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
   if (!SEGREDO) return json({ erro: "não configurado" }, 503);
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const enviado = req.headers.get("x-sync-secret") ?? "";
-  if (!iguaisEmTempoConstante(enviado, SEGREDO)) return json({ erro: "não autorizado" }, 401);
+  const autorizado = iguaisEmTempoConstante(enviado, SEGREDO);
+  // Alerta de volume (monitor_verificar): conta toda chamada, inclusive as negadas (tentativa de adivinhar o segredo).
+  // Falha aqui nunca derruba a sincronização.
+  await supabase.rpc("monitor_contar", { _origem: autorizado ? "whatsapp-sync" : "whatsapp-sync:negado" })
+    .then(({ error }) => { if (error) console.error("[whatsapp-sync] monitor:", error.message); }, () => {});
+  if (!autorizado) return json({ erro: "não autorizado" }, 401);
 
   let corpo: Record<string, unknown>;
   try {
@@ -161,8 +167,6 @@ Deno.serve(async (req) => {
   } catch {
     return json({ erro: "json inválido" }, 400);
   }
-
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
   try {
     switch (corpo.acao) {

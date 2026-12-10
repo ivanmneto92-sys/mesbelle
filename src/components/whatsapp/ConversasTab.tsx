@@ -27,7 +27,7 @@ interface Props {
 
 export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "vendedor"; // quem escaneia o QR: admin ou vendedora
   const acoes = useWhatsappAcoes();
 
   const [visivel, setVisivel] = useState(() => typeof document === "undefined" || !document.hidden);

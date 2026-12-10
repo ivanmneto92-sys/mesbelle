@@ -12,6 +12,7 @@ import RedefinirSenha from "./pages/RedefinirSenha";
 import Dashboard from "./pages/Dashboard";
 import CRM from "./pages/CRM";
 import Conversas from "./pages/Conversas";
+import RoboAtendimento from "./pages/comercial/RoboAtendimento";
 import ComercialRelatorio from "./pages/comercial/ComercialRelatorio";
 import ComercialRelatorioAgendamento from "./pages/comercial/ComercialRelatorioAgendamento";
 import Agenda from "./pages/admin/Agenda";
@@ -47,6 +48,7 @@ const ROUTE_ROLES: Record<string, UserRole[]> = {
   "/": ["admin", "socio"],
   "/crm": ["admin"],
   "/conversas": ["admin", "vendedor"],
+  "/conversas/robo": ["admin"],
   "/comercial/relatorio": ["admin", "socio"],
   "/comercial/relatorio-agendamento": ["admin"],
   "/comercial/calendario": ["admin"],
@@ -152,6 +154,7 @@ const AppRoutes = () => {
       <Route path="/" element={<ProtectedRoute path="/"><Dashboard /></ProtectedRoute>} />
       <Route path="/crm" element={<ProtectedRoute path="/crm"><CRM /></ProtectedRoute>} />
       <Route path="/conversas" element={<ProtectedRoute path="/conversas" fullWidth><Conversas /></ProtectedRoute>} />
+      <Route path="/conversas/robo" element={<ProtectedRoute path="/conversas/robo"><RoboAtendimento /></ProtectedRoute>} />
       <Route path="/comercial" element={<Navigate to="/comercial/relatorio" replace />} />
       <Route path="/comercial/relatorio" element={<ProtectedRoute path="/comercial/relatorio"><ComercialRelatorio /></ProtectedRoute>} />
       <Route path="/comercial/relatorio-agendamento" element={<ProtectedRoute path="/comercial/relatorio-agendamento"><ComercialRelatorioAgendamento /></ProtectedRoute>} />

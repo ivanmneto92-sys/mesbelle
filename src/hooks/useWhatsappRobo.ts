@@ -1,0 +1,74 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { wdb } from "@/lib/whatsapp";
+
+// Robô de Atendimento do WhatsApp (menu de opções). Tudo passa por RPCs que exigem admin.
+
+export interface OpcaoRobo {
+  tecla?: string;
+  titulo: string;
+  resposta: string;
+  /** true = depois desta resposta a conversa passa para a equipe e o robô fica quieto */
+  atendente: boolean;
+}
+
+export interface ConfigRobo {
+  ativo: boolean;
+  modo_teste: boolean;
+  telefones_teste: string[];
+  publico: "novos" | "todos";
+  horario: "sempre" | "fora_expediente";
+  expediente_inicio: string;
+  expediente_fim: string;
+  expediente_dias: number[];
+  boas_vindas: string;
+  opcoes: OpcaoRobo[];
+  nao_entendi: string;
+  transferencia: string;
+  fora_expediente: string;
+  limite_por_numero_hora: number;
+  limite_global_hora: number;
+  reinicio_horas: number;
+  atualizado_em: string | null;
+}
+
+export interface AtividadeRobo {
+  respostas_hoje: number;
+  conversas_hoje: number;
+  transferidas_hoje: number;
+  falhas_hoje: number;
+  recentes: Array<{ conversa_id: string; nome: string; texto: string; status: string; criada_em: string }>;
+}
+
+async function rpc<T>(nome: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await wdb.rpc(nome, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export function useRoboConfig() {
+  return useQuery({
+    queryKey: ["whatsapp-robo", "config"],
+    queryFn: () => rpc<ConfigRobo>("whatsapp_robo_obter"),
+  });
+}
+
+export function useRoboAtividade() {
+  return useQuery({
+    queryKey: ["whatsapp-robo", "atividade"],
+    queryFn: () => rpc<AtividadeRobo>("whatsapp_robo_atividade"),
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+}
+
+export function useRoboAcoes() {
+  const qc = useQueryClient();
+  const atualizar = () => qc.invalidateQueries({ queryKey: ["whatsapp-robo"] });
+  return {
+    salvar: async (cfg: ConfigRobo) => { await rpc("whatsapp_robo_salvar", { _cfg: cfg }); await atualizar(); },
+    ligar: async (ativo: boolean) => { await rpc("whatsapp_robo_ligar", { _ativo: ativo }); await atualizar(); },
+  };
+}
+
+/** Lista numerada que o robô manda (igual à do banco: "1 - Título"). */
+export const listaDeOpcoes = (opcoes: OpcaoRobo[]) => opcoes.map((o, i) => `${i + 1} - ${o.titulo.trim()}`).join("\n");

@@ -55,6 +55,8 @@ export interface MensagemWhatsapp {
   status_envio: "enviando" | "falhou" | null;
   erro_envio: string | null;
   enviada_por?: string | null;
+  /** resposta automática do Robô de Atendimento */
+  do_robo?: boolean;
 }
 
 export const BUCKET_MIDIA = "whatsapp-midia";

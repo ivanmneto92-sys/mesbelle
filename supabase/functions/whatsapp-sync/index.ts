@@ -307,9 +307,11 @@ Deno.serve(async (req) => {
           });
           // ignoreDuplicates: mensagem já gravada (eco do envio do CRM ou reentrega) não volta no select
           const { data: novas, error: insErro } = await supabase.from("whatsapp_mensagens")
-            .upsert(linhas, { onConflict: "conversa_id,mid", ignoreDuplicates: true }).select("mid");
+            .upsert(linhas, { onConflict: "conversa_id,mid", ignoreDuplicates: true }).select("mid, do_robo");
           if (insErro) return json({ erro: "falha ao gravar mensagens" }, 500); // o conector mantém o lote e tenta de novo
           const midsNovos = new Set((novas ?? []).map((r) => r.mid as string));
+          // eco da resposta do robô (marcado no banco): não conta como "a loja respondeu"
+          const doRobo = new Set((novas ?? []).filter((r) => r.do_robo).map((r) => r.mid as string));
           const inseridas = msgs.filter((m) => midsNovos.has(m.mid));
           if (!inseridas.length) continue;
           gravadas += inseridas.length;
@@ -322,7 +324,7 @@ Deno.serve(async (req) => {
           let naoLidas = atual?.nao_lidas ?? 0;
           let mexeuNaoLidas = false;
           for (const m of inseridas) {
-            if (m.historico) continue;
+            if (m.historico || doRobo.has(m.mid)) continue;
             mexeuNaoLidas = true;
             naoLidas = m.autor === "cliente" ? naoLidas + 1 : 0;
           }

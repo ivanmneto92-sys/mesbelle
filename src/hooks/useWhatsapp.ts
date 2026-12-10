@@ -76,7 +76,7 @@ export function useWhatsappMensagens(conversaId: string | null, sinal: string | 
     queryKey: ["whatsapp", "mensagens", conversaId, sinal],
     queryFn: async (): Promise<MensagemWhatsapp[]> => {
       const { data, error } = await wdb.from("whatsapp_mensagens")
-        .select("id, conversa_id, autor, tipo, texto, enviada_em, midia_tipo, midia_path, midia_nome, midia_mime, midia_tamanho, status_envio, erro_envio")
+        .select("id, conversa_id, autor, tipo, texto, enviada_em, midia_tipo, midia_path, midia_nome, midia_mime, midia_tamanho, status_envio, erro_envio, do_robo")
         .eq("conversa_id", conversaId!)
         .order("enviada_em", { ascending: false })
         .limit(300);

@@ -60,7 +60,7 @@ export function useWhatsappConversas(sinal: string | undefined, ativo = true) {
     queryKey: ["whatsapp", "conversas", sinal],
     queryFn: async (): Promise<ConversaWhatsapp[]> => {
       const { data, error } = await wdb.from("whatsapp_conversas")
-        .select("id, lead_id, telefone, nome, ultima_msg_em, ultima_msg_resumo, ultimo_autor, nao_lidas, foto_path, lead:leads(status_funil)")
+        .select("id, lead_id, telefone, nome, ultima_msg_em, ultima_msg_resumo, ultimo_autor, nao_lidas, foto_path, lead:leads(nome, status_funil)")
         .order("ultima_msg_em", { ascending: false, nullsFirst: false })
         .limit(300);
       if (error) throw error;

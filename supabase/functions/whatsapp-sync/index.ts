@@ -274,33 +274,63 @@ Deno.serve(async (req) => {
           .sort((a, b) => a.enviada_em.localeCompare(b.enviada_em));
         let gravadas = 0;
 
+        // Lote em poucas idas ao banco: acha/cria cada conversa uma vez, grava as mensagens dela de uma vez
+        // e atualiza o resumo uma vez (o histórico do pareamento chega com milhares de mensagens).
+        const ids = new Map<string, string | null>();
+        const porConversa = new Map<string, MensagemEntrada[]>();
         for (const m of lote) {
-          const conversaId = await garantirConversa(supabase, m);
-          if (!conversaId) continue;
+          const chave = chaveTelefone(m.telefone)!;
+          if (!ids.has(chave)) ids.set(chave, await garantirConversa(supabase, m));
+          const id = ids.get(chave);
+          if (!id) continue;
+          const lista = porConversa.get(id) ?? [];
+          if (!lista.some((x) => x.mid === m.mid)) lista.push(m);
+          porConversa.set(id, lista);
+        }
 
-          // O arquivo só vale se está na pasta desta conversa (a função é quem entrega as URLs de envio).
-          const midia = m.midia ? { ...m.midia, path: m.midia.path?.startsWith(`${conversaId}/`) ? m.midia.path : null } : null;
-
-          const { error: dupErro } = await supabase.from("whatsapp_mensagens").insert({
-            conversa_id: conversaId, mid: m.mid, autor: m.autor, tipo: m.tipo,
-            texto: m.texto, enviada_em: m.enviada_em,
-            ...(midia ? {
-              midia_tipo: midia.tipo, midia_path: midia.path, midia_nome: midia.nome,
-              midia_mime: midia.mime, midia_tamanho: midia.tamanho,
-            } : {}),
+        for (const [conversaId, msgs] of porConversa) {
+          const linhas = msgs.map((m) => {
+            // O arquivo só vale se está na pasta desta conversa (a função é quem entrega as URLs de envio).
+            const midia = m.midia ? { ...m.midia, path: m.midia.path?.startsWith(`${conversaId}/`) ? m.midia.path : null } : null;
+            return {
+              conversa_id: conversaId, mid: m.mid, autor: m.autor, tipo: m.tipo,
+              texto: m.texto, enviada_em: m.enviada_em,
+              ...(midia ? {
+                midia_tipo: midia.tipo, midia_path: midia.path, midia_nome: midia.nome,
+                midia_mime: midia.mime, midia_tamanho: midia.tamanho,
+              } : {}),
+            };
           });
-          if (dupErro) continue; // já gravada (eco do envio do CRM ou reentrega)
-          gravadas++;
+          // ignoreDuplicates: mensagem já gravada (eco do envio do CRM ou reentrega) não volta no select
+          const { data: novas, error: insErro } = await supabase.from("whatsapp_mensagens")
+            .upsert(linhas, { onConflict: "conversa_id,mid", ignoreDuplicates: true }).select("mid");
+          if (insErro) return json({ erro: "falha ao gravar mensagens" }, 500); // o conector mantém o lote e tenta de novo
+          const midsNovos = new Set((novas ?? []).map((r) => r.mid as string));
+          const inseridas = msgs.filter((m) => midsNovos.has(m.mid));
+          if (!inseridas.length) continue;
+          gravadas += inseridas.length;
 
-          const resumo = resumoDaMensagem(m.tipo, m.texto, midia);
           const { data: atual } = await supabase.from("whatsapp_conversas")
             .select("ultima_msg_em, nao_lidas, nome").eq("id", conversaId).single();
-          const maisNova = !atual?.ultima_msg_em || m.enviada_em >= atual.ultima_msg_em;
+          const ultima = inseridas[inseridas.length - 1]; // o lote vem em ordem de horário
+          const maisNova = !atual?.ultima_msg_em || ultima.enviada_em >= atual.ultima_msg_em;
+          // a loja respondeu (pelo celular ou pelo CRM): a conversa conta como lida; histórico antigo não mexe no contador
+          let naoLidas = atual?.nao_lidas ?? 0;
+          let mexeuNaoLidas = false;
+          for (const m of inseridas) {
+            if (m.historico) continue;
+            mexeuNaoLidas = true;
+            naoLidas = m.autor === "cliente" ? naoLidas + 1 : 0;
+          }
+          const nome = inseridas.find((m) => m.nome)?.nome;
           await supabase.from("whatsapp_conversas").update({
-            ...(maisNova ? { ultima_msg_em: m.enviada_em, ultima_msg_resumo: resumo, ultimo_autor: m.autor } : {}),
-            // a loja respondeu (pelo celular ou pelo CRM): a conversa conta como lida; histórico antigo não mexe no contador
-            ...(m.historico ? {} : { nao_lidas: m.autor === "cliente" ? (atual?.nao_lidas ?? 0) + 1 : 0 }),
-            ...(!atual?.nome && m.nome ? { nome: m.nome } : {}),
+            ...(maisNova ? {
+              ultima_msg_em: ultima.enviada_em,
+              ultima_msg_resumo: resumoDaMensagem(ultima.tipo, ultima.texto, ultima.midia),
+              ultimo_autor: ultima.autor,
+            } : {}),
+            ...(mexeuNaoLidas ? { nao_lidas: naoLidas } : {}),
+            ...(!atual?.nome && nome ? { nome } : {}),
           }).eq("id", conversaId);
         }
         return json({ gravadas });

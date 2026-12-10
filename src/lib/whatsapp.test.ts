@@ -29,6 +29,7 @@ describe("formatação", () => {
   it("sem nome, não mostra telefone", () => {
     expect(nomeDaConversa({ nome: " Ana ", telefone: "5511988887777" })).toBe("Ana");
     expect(nomeDaConversa({ nome: null, telefone: "5511988887777" })).toBe("Contato sem nome");
+    expect(nomeDaConversa({ nome: "Pushname", telefone: "5511988887777", lead: { nome: "Ana Lead" } })).toBe("Ana Lead");
   });
   it("código de pareamento", () => {
     expect(formatarCodigo("ABCD1234")).toBe("ABCD-1234");

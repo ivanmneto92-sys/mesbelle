@@ -220,7 +220,7 @@ export class Conector {
 
   private async enviarLoteAgora() {
     const lote: ItemFila[] = [];
-    for (const item of this.fila.slice(0, 100)) {
+    for (const item of this.fila.slice(0, 200)) {
       if (item.midia && !item.midia.path && !item.midia.indisponivel && item.baixar) {
         if (!(await this.subirMidia(item))) break; // tenta de novo no próximo ciclo; o que veio antes segue
       }

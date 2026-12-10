@@ -64,7 +64,7 @@ const textoOk = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, 
 
 /** Nome seguro para a chave do arquivo no bucket (sem pasta, sem caracteres estranhos). */
 const nomeDeArquivo = (v: unknown) =>
-  (textoOk(v, 150).normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "") || "arquivo").slice(-100);
+  (textoOk(v, 150).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "") || "arquivo").slice(-100);
 
 function validarMidia(v: unknown): MidiaEntrada | undefined {
   const x = v as Record<string, unknown> | null;

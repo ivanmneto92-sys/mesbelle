@@ -190,8 +190,11 @@ export function useEditarAgendamento() {
       if (payload.funcionariaId !== undefined) update.funcionaria_id = payload.funcionariaId || null;
       if (payload.observacoes !== undefined) update.observacoes = payload.observacoes || null;
 
-      const { error } = await supabase.from("agendamentos").update(update).eq("id", id);
+      // .select() para saber se alguma linha mudou: quando a RLS bloqueia, o
+      // Supabase devolve 0 linhas SEM erro — antes isso virava "atualizado!".
+      const { data, error } = await supabase.from("agendamentos").update(update).eq("id", id).select("id");
       if (error) throw error;
+      if (!data || data.length === 0) throw new Error("Sem permissão para alterar este agendamento.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["agenda"] });
@@ -205,8 +208,9 @@ export function useMoverKanban() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, status }: { id: string; status: StatusAgendamento }) => {
-      const { error } = await supabase.from("agendamentos").update({ status }).eq("id", id);
+      const { data, error } = await supabase.from("agendamentos").update({ status }).eq("id", id).select("id");
       if (error) throw error;
+      if (!data || data.length === 0) throw new Error("Sem permissão para alterar este agendamento.");
     },
     // Atualização otimista — o card se move imediatamente, sem esperar o servidor.
     onMutate: async ({ id, status }) => {
@@ -231,8 +235,9 @@ export function useExcluirAgendamento() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("agendamentos").delete().eq("id", id);
+      const { data, error } = await supabase.from("agendamentos").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!data || data.length === 0) throw new Error("Sem permissão para excluir este agendamento.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["agenda"] });

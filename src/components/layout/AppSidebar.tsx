@@ -4,7 +4,7 @@ import {
   UserCog, Briefcase, Settings, LogOut, ChevronLeft, ChevronRight, Handshake, Sparkles,
   Megaphone, BarChart3, CalendarDays, UserCircle, ScrollText,
   FileBarChart, Wallet, TrendingUp, ArrowLeftRight, PieChart, UserSearch,
-  Package2, LayoutGrid, FileSignature, FileText, MessageCircle,
+  Package2, LayoutGrid, FileSignature, FileText, MessageCircle, Bot,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { usePendenciasAssinatura } from "@/hooks/usePendenciasAssinatura";
@@ -53,6 +53,7 @@ const navGroupsAdmin: { label: string; items: NavEntry[] }[] = [
         children: [
           { title: "CRM (Funil de Leads)", url: "/crm", icon: Handshake, roles: ["admin"] },
           { title: "Conversas", url: "/conversas", icon: MessageCircle, roles: ["admin", "vendedor"] },
+          { title: "Robô de Atendimento", url: "/conversas/robo", icon: Bot, roles: ["admin"] },
           { title: "Novo Aluguel", url: "/minha-venda", icon: ShoppingBag, roles: ["admin"] },
           { title: "Relatório Comercial", url: "/comercial/relatorio", icon: FileBarChart, roles: ["admin", "vendedor", "socio"] },
           { title: "Relatório Agendamento", url: "/comercial/relatorio-agendamento", icon: BarChart3, roles: ["admin"] },
@@ -300,7 +301,9 @@ export function AppSidebar() {
                               <CollapsibleContent>
                                 <div className="ml-[18px] mt-0.5 flex flex-col gap-0.5 border-l border-sidebar-border/50 pl-3">
                                   {item.children.map((child) => {
-                                    const active = isChildActive(child);
+                                    // "/conversas" não acende quando a página aberta é a filha "/conversas/robo"
+                                    const active = isChildActive(child) && !item.children.some((o) =>
+                                      o.url !== child.url && o.url.startsWith(child.url + "/") && isChildActive(o));
                                     return (
                                       <NavLink
                                         key={child.url}

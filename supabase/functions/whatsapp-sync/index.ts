@@ -64,7 +64,7 @@ const textoOk = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, 
 
 /** Nome seguro para a chave do arquivo no bucket (sem pasta, sem caracteres estranhos). */
 const nomeDeArquivo = (v: unknown) =>
-  (textoOk(v, 150).normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "") || "arquivo").slice(-100);
+  (textoOk(v, 150).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "") || "arquivo").slice(-100);
 
 function validarMidia(v: unknown): MidiaEntrada | undefined {
   const x = v as Record<string, unknown> | null;
@@ -307,9 +307,11 @@ Deno.serve(async (req) => {
           });
           // ignoreDuplicates: mensagem já gravada (eco do envio do CRM ou reentrega) não volta no select
           const { data: novas, error: insErro } = await supabase.from("whatsapp_mensagens")
-            .upsert(linhas, { onConflict: "conversa_id,mid", ignoreDuplicates: true }).select("mid");
+            .upsert(linhas, { onConflict: "conversa_id,mid", ignoreDuplicates: true }).select("mid, do_robo");
           if (insErro) return json({ erro: "falha ao gravar mensagens" }, 500); // o conector mantém o lote e tenta de novo
           const midsNovos = new Set((novas ?? []).map((r) => r.mid as string));
+          // eco da resposta do robô (marcado no banco): não conta como "a loja respondeu"
+          const doRobo = new Set((novas ?? []).filter((r) => r.do_robo).map((r) => r.mid as string));
           const inseridas = msgs.filter((m) => midsNovos.has(m.mid));
           if (!inseridas.length) continue;
           gravadas += inseridas.length;
@@ -322,7 +324,7 @@ Deno.serve(async (req) => {
           let naoLidas = atual?.nao_lidas ?? 0;
           let mexeuNaoLidas = false;
           for (const m of inseridas) {
-            if (m.historico) continue;
+            if (m.historico || doRobo.has(m.mid)) continue;
             mexeuNaoLidas = true;
             naoLidas = m.autor === "cliente" ? naoLidas + 1 : 0;
           }

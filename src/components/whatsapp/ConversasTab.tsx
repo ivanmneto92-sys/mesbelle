@@ -3,10 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, ArrowLeft, Check, Clock, FileText, Link2Off, Shirt, Loader2, MessageCircle, Paperclip, Search, Send, UserRound, Wifi, WifiOff, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, Bot, Check, Clock, FileText, Link2Off, Shirt, Loader2, MessageCircle, Paperclip, Search, Send, UserRound, Wifi, WifiOff, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CRM_KANBAN_COLUMNS } from "@/types/comercial";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useWhatsappAcoes, useWhatsappConexao, useWhatsappConversas, useWhatsappMensagens, useWhatsappSinal,
@@ -78,6 +79,11 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
         <div className="ml-auto flex gap-2">
           {isAdmin && !viva && (
             <Button size="sm" className="bg-[#25D366] text-[#111B21] hover:bg-[#20bd5a]" onClick={() => setConectarAberto(true)}>Conectar WhatsApp</Button>
+          )}
+          {user?.role === "admin" && (
+            <Button size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white" asChild>
+              <Link to="/conversas/robo"><Bot className="h-4 w-4 mr-1" /> Robô</Link>
+            </Button>
           )}
           {isAdmin && viva && (
             <>
@@ -261,6 +267,7 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
               {novoDia && <p className="my-2 text-center"><span className="rounded-md bg-white px-2.5 py-1 text-[11px] text-[#54656F] shadow-sm">{dia}</span></p>}
               <div className={`flex ${minha ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[80%] rounded-lg px-3 py-1.5 text-sm whitespace-pre-wrap break-words shadow-sm ${minha ? "bg-[#D9FDD3]" : "bg-white"} text-[#111B21]`}>
+                  {m.do_robo && <span className="mb-0.5 flex items-center gap-1 text-[11px] font-medium text-[#008069]"><Bot className="h-3 w-3" /> Robô</span>}
                   {m.tipo === "midia" && <MidiaMensagem m={m} />}
                   {m.texto && <span className={m.tipo === "midia" ? "block mt-1" : undefined}>{m.texto}</span>}
                   <span className="ml-2 inline-flex items-center gap-1 text-[10px] text-muted-foreground align-bottom">

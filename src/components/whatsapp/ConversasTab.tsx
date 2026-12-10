@@ -7,6 +7,7 @@ import { AlertCircle, ArrowLeft, Bot, Check, Clock, FileText, Link2Off, Shirt, L
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CRM_KANBAN_COLUMNS } from "@/types/comercial";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useWhatsappAcoes, useWhatsappConexao, useWhatsappConversas, useWhatsappMensagens, useWhatsappSinal,
@@ -78,6 +79,11 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
         <div className="ml-auto flex gap-2">
           {isAdmin && !viva && (
             <Button size="sm" className="bg-[#25D366] text-[#111B21] hover:bg-[#20bd5a]" onClick={() => setConectarAberto(true)}>Conectar WhatsApp</Button>
+          )}
+          {user?.role === "admin" && (
+            <Button size="sm" variant="outline" className="border-white/40 bg-transparent text-white hover:bg-white/15 hover:text-white" asChild>
+              <Link to="/conversas/robo"><Bot className="h-4 w-4 mr-1" /> Robô</Link>
+            </Button>
           )}
           {isAdmin && viva && (
             <>

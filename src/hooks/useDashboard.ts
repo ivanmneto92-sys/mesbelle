@@ -24,8 +24,6 @@ export interface DashboardKpi {
   alugueis: number;
   ticketMedio: number;
   conversaoPorAgendamento: number; // 0-100 (percentual)
-  custoPorAgendamento: number;
-  custoDeAquisicao: number;
   // mantidos para não quebrar outros componentes
   faturamentoHoje: number;
   faturamentoOntem: number;
@@ -38,7 +36,7 @@ export interface DashboardKpi {
 
 const emptyKpi: DashboardKpi = {
   faturamentoPeriodo: 0, volumeLeads: 0, leadsLista: [], agendamentos: 0, agendamentosLista: [], alugueis: 0,
-  ticketMedio: 0, conversaoPorAgendamento: 0, custoPorAgendamento: 0, custoDeAquisicao: 0,
+  ticketMedio: 0, conversaoPorAgendamento: 0,
   faturamentoHoje: 0, faturamentoOntem: 0, agendamentosHoje: 0, leadsNovosHoje: 0,
   entregasPendentes: 0, entregasAtrasadas: 0, conversaoMes: 0,
 };
@@ -167,12 +165,10 @@ export function useDashboard(range: DateRange) {
 
     const ticketMedio = negociosAprovados > 0 ? faturamentoPeriodo / negociosAprovados : 0;
     const conversaoPorAgendamento = agendamentos > 0 ? (convertidosPeriodo / agendamentos) * 100 : 0;
-    const custoPorAgendamento = agendamentos > 0 ? despesasPeriodo / agendamentos : 0;
-    const custoDeAquisicao = volumeLeads > 0 ? despesasPeriodo / volumeLeads : 0;
 
     setKpis({
       faturamentoPeriodo, volumeLeads, leadsLista, agendamentos, agendamentosLista, alugueis: negociosAprovados,
-      ticketMedio, conversaoPorAgendamento, custoPorAgendamento, custoDeAquisicao,
+      ticketMedio, conversaoPorAgendamento,
       faturamentoHoje, faturamentoOntem, agendamentosHoje: agendamentosHojeRes.count ?? 0,
       leadsNovosHoje, entregasPendentes, entregasAtrasadas, conversaoMes,
     });

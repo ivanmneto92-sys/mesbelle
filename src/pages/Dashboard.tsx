@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDashboard } from "@/hooks/useDashboard";
+import { useMetaAds } from "@/hooks/useMetaAds";
 import { useDateRange, getPreset } from "@/hooks/useDateRange";
 import { DateRangePicker } from "@/components/common/DateRangePicker";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +41,12 @@ const Dashboard = () => {
   // mês inteiro acumulado (que era o padrão herdado do hook).
   const { range, setRange } = useDateRange(getPreset("hoje"));
   const { kpis, loading } = useDashboard(range);
+  // Custos vêm do valor investido no Meta Ads (não das saídas do Financeiro).
+  const meta = useMetaAds(range);
+  const gastoMeta = meta.data?.totais.gasto ?? null;
+  const custoPorAgendamento = gastoMeta != null && kpis.agendamentos > 0 ? gastoMeta / kpis.agendamentos : null;
+  const custoDeAquisicao = gastoMeta != null && kpis.alugueis > 0 ? gastoMeta / kpis.alugueis : null;
+  const fmtCusto = (v: number | null) => (meta.isLoading ? "…" : v == null ? "—" : fmtBRL(v));
   const firstName = user?.name?.split(" ")[0] ?? "bem-vinda";
   const [agendamentosAbertos, setAgendamentosAbertos] = useState(false);
   const [leadsAbertos, setLeadsAbertos] = useState(false);
@@ -71,8 +78,8 @@ const Dashboard = () => {
     { eyebrow: "Aluguéis", value: String(kpis.alugueis), icon: Package, accent: "warning" as const },
     { eyebrow: "Ticket Médio", value: fmtBRL(kpis.ticketMedio), icon: Ticket, accent: "primary" as const },
     { eyebrow: "Conversão por Agendamento", value: fmtPct(kpis.conversaoPorAgendamento), icon: Percent, accent: "success" as const },
-    { eyebrow: "Custo por Agendamento", value: fmtBRL(kpis.custoPorAgendamento), icon: Target, accent: "warning" as const },
-    { eyebrow: "Custo de Aquisição", value: fmtBRL(kpis.custoDeAquisicao), icon: Wallet, accent: "warning" as const },
+    { eyebrow: "Custo por Agendamento", value: fmtCusto(custoPorAgendamento), icon: Target, accent: "warning" as const, hint: "Investido no Meta ÷ agendamentos" },
+    { eyebrow: "Custo de Aquisição", value: fmtCusto(custoDeAquisicao), icon: Wallet, accent: "warning" as const, hint: "Investido no Meta ÷ aluguéis fechados" },
   ];
 
   const tituloHeader = loading

@@ -51,9 +51,29 @@ export function nomeDaMidia(tipo: TipoMidia, mime: string, nomeOriginal?: string
   return ext ? `${rotulo[tipo]}.${ext}` : rotulo[tipo];
 }
 
-/** Como mandar um arquivo do CRM ao WhatsApp: foto, vídeo ou documento. */
-export function formaDeEnvio(mime: string): "imagem" | "video" | "documento" {
+/** Como mandar um arquivo do CRM ao WhatsApp: foto, vídeo, áudio ou documento. */
+export function formaDeEnvio(mime: string): "imagem" | "video" | "audio" | "documento" {
   if (mime.startsWith("image/")) return "imagem";
   if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("audio/")) return "audio";
   return "documento";
+}
+
+/** Nome que o gravador do CRM dá ao áudio do microfone (src/lib/whatsapp.ts no site: PREFIXO_MENSAGEM_DE_VOZ). */
+export const PREFIXO_MENSAGEM_DE_VOZ = "mensagem-de-voz";
+
+/**
+ * Áudio gravado no CRM vai como mensagem de voz (a "bolinha" com o microfone).
+ * Um arquivo de áudio anexado (mp3, m4a…) vai como áudio comum, igual a encaminhar uma música.
+ */
+export const ehMensagemDeVoz = (nome: string) => nome.trim().toLowerCase().startsWith(PREFIXO_MENSAGEM_DE_VOZ);
+
+/**
+ * Mensagem de voz: sempre passa pelo ffmpeg (o celular só toca em ogg/opus mono, e o ogg do Firefox
+ * nem sempre vem nesse padrão). Áudio comum toca em mp3, m4a, aac e ogg; webm e outros são convertidos.
+ */
+export function precisaConverter(mime: string, voz: boolean): boolean {
+  const base = mime.split(";")[0].trim().toLowerCase();
+  if (voz) return true;
+  return !["audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg"].includes(base);
 }

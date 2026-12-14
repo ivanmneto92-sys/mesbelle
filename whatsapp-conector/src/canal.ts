@@ -8,7 +8,8 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import { log, logErro, mascarar } from "./log";
-import { MIDIA_MAX_BYTES, formaDeEnvio, mimeSeguro, nomeDaMidia, type MidiaInfo, type TipoMidia } from "./midia";
+import { paraVoz } from "./audio";
+import { MIDIA_MAX_BYTES, ehMensagemDeVoz, formaDeEnvio, mimeSeguro, nomeDaMidia, precisaConverter, type MidiaInfo, type TipoMidia } from "./midia";
 import { digitosDoEndereco } from "./telefone";
 import { versaoDoWhatsapp } from "./versao";
 
@@ -388,18 +389,35 @@ export class CanalBaileys implements CanalWa {
   }
 
   async enviarMidia(jid: string, a: { buffer: Buffer; mime: string; nome: string; legenda: string }): Promise<string | undefined> {
+    const forma = formaDeEnvio(a.mime);
+    // Áudio: converte antes de mostrar "gravando…" (a conversão leva alguns segundos).
+    const voz = forma === "audio" && ehMensagemDeVoz(a.nome);
+    let audio: { buffer: Buffer; mime: string; segundos?: number; onda?: Uint8Array } | null = null;
+    if (forma === "audio") {
+      if (precisaConverter(a.mime, voz)) {
+        const v = await paraVoz(a.buffer);
+        audio = { buffer: v.ogg, mime: "audio/ogg; codecs=opus", segundos: v.segundos, onda: v.onda };
+      } else {
+        audio = { buffer: a.buffer, mime: a.mime.startsWith("audio/ogg") ? "audio/ogg; codecs=opus" : a.mime };
+      }
+    }
     const sock = await this.aguardarConexao();
     await sock.presenceSubscribe(jid).catch(() => {});
-    await sock.sendPresenceUpdate("composing", jid).catch(() => {});
+    await sock.sendPresenceUpdate(forma === "audio" ? "recording" : "composing", jid).catch(() => {});
     await dormir(300 + Math.round(Math.random() * 400));
     const legenda = a.legenda || undefined;
-    const forma = formaDeEnvio(a.mime);
     const messageId = generateMessageID();
     this.meusIds.add(messageId);
     if (this.meusIds.size > 200) this.meusIds.delete(this.meusIds.values().next().value as string);
     const r = await sock.sendMessage(jid,
       forma === "imagem" ? { image: a.buffer, caption: legenda }
         : forma === "video" ? { video: a.buffer, caption: legenda, mimetype: a.mime }
+        : audio ? {
+            audio: audio.buffer, mimetype: audio.mime, ptt: voz,
+            ...(audio.segundos ? { seconds: audio.segundos } : {}),
+            // "waveform" não está no tipo do Baileys, mas ele usa o valor se vier (e não tenta calcular)
+            ...(voz && audio.onda ? ({ waveform: audio.onda } as object) : {}),
+          }
         : { document: a.buffer, mimetype: a.mime, fileName: a.nome, caption: legenda },
       { messageId });
     await sock.sendPresenceUpdate("paused", jid).catch(() => {});

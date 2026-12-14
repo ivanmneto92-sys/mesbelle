@@ -12,6 +12,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FluxoEditor } from "@/components/robo/FluxoEditor";
+import { fluxoDoMenu, type Fluxo } from "@/lib/roboFluxo";
 import {
   listaDeOpcoes, useRoboAcoes, useRoboAtividade, useRoboConfig, type ConfigRobo, type OpcaoRobo,
 } from "@/hooks/useWhatsappRobo";
@@ -21,6 +24,15 @@ const DIAS = [
   { n: 5, rotulo: "Sex" }, { n: 6, rotulo: "Sáb" }, { n: 7, rotulo: "Dom" },
 ];
 const MAX_MSG = 1000;
+
+/** Mesma regra do banco (whatsapp_robo_no_expediente), no fuso de São Paulo. */
+function noExpediente(cfg: Pick<ConfigRobo, "expediente_dias" | "expediente_inicio" | "expediente_fim">): boolean {
+  const partes = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })
+    .formatToParts(new Date());
+  const dia = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(partes.find((p) => p.type === "weekday")?.value ?? "") + 1;
+  const hora = `${partes.find((p) => p.type === "hour")?.value}:${partes.find((p) => p.type === "minute")?.value}`;
+  return cfg.expediente_dias.includes(dia) && hora >= cfg.expediente_inicio.slice(0, 5) && hora < cfg.expediente_fim.slice(0, 5);
+}
 const hhmm = (t: string) => t.slice(0, 5);
 
 function Contador({ n, max }: { n: number; max: number }) {
@@ -45,12 +57,23 @@ const RoboAtendimento = () => {
   const [cfg, setCfg] = useState<ConfigRobo | null>(null);
   const [telefonesTexto, setTelefonesTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [aba, setAba] = useState("fluxo");
+
+  // Fluxo salvo; se ainda não existe, começa com o menu simples convertido em blocos.
+  const fluxoInicial = useMemo<Fluxo | null>(() => {
+    if (!salvo) return null;
+    return salvo.fluxo?.nos?.length ? salvo.fluxo : fluxoDoMenu(salvo);
+  }, [salvo]);
 
   useEffect(() => {
     if (salvo) {
       setCfg({ ...salvo, expediente_inicio: hhmm(salvo.expediente_inicio), expediente_fim: hhmm(salvo.expediente_fim) });
       setTelefonesTexto(salvo.telefones_teste.join(", "));
     }
+  }, [salvo]);
+
+  const contextoSimulacao = useMemo(() => salvo && {
+    noExpediente: noExpediente(salvo), naoEntendi: salvo.nao_entendi, transferencia: salvo.transferencia,
   }, [salvo]);
 
   const menu = useMemo(() => (cfg ? `${cfg.boas_vindas.trim()}\n\n${listaDeOpcoes(cfg.opcoes)}` : ""), [cfg]);
@@ -108,7 +131,7 @@ const RoboAtendimento = () => {
           icon={Bot}
           eyebrow="Conversas"
           title="Robô de Atendimento"
-          description="Recebe quem escreve no WhatsApp da loja com um menu de opções e passa a conversa para a equipe."
+          description="Atende quem escreve no WhatsApp da loja com um fluxo de blocos (ou um menu simples) e passa a conversa para a equipe."
           actions={<Button variant="outline" asChild><Link to="/conversas">Voltar às conversas</Link></Button>}
         />
 
@@ -123,7 +146,7 @@ const RoboAtendimento = () => {
               <p className="text-sm text-muted-foreground">
                 {!salvo?.ativo ? "Ninguém recebe resposta automática."
                   : salvo.modo_teste ? `Responde só aos números de teste (${salvo.telefones_teste.length}).`
-                  : salvo.publico === "novos" ? "Responde a contatos que ainda não são leads." : "Responde a todos os contatos."}
+                  : salvo.publico === "novos" ? "Responde a contatos novos (sem lead ou em Novo Lead)." : "Responde a todos os contatos."}
               </p>
             </div>
             {atividade && (
@@ -137,6 +160,27 @@ const RoboAtendimento = () => {
           </CardContent>
         </Card>
 
+        <Tabs value={aba} onValueChange={setAba}>
+          <TabsList>
+            <TabsTrigger value="fluxo">Fluxo em nós</TabsTrigger>
+            <TabsTrigger value="config">Configurações e menu simples</TabsTrigger>
+          </TabsList>
+          <TabsContent value="fluxo" className="mt-4 space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Monte o atendimento ligando blocos: mensagens, menus, perguntas, condições e mudança de etapa no CRM.
+              Quem recebe resposta, expediente e limites ficam na aba <b>Configurações</b> e valem para os dois modos.
+              {salvo?.modo === "fluxo" ? " O robô está usando o fluxo." : " O robô ainda está usando o menu simples: ligue \"Robô usa este fluxo\" e salve."}
+            </p>
+            {fluxoInicial && contextoSimulacao && (
+              <FluxoEditor
+                fluxo={fluxoInicial}
+                modoFluxo={salvo?.modo === "fluxo"}
+                contexto={contextoSimulacao}
+                onSalvar={(f, usar) => acoes.salvarFluxo(f, usar ? "fluxo" : "menu")}
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="config" className="mt-4">
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <div className="space-y-6">
             <Card>
@@ -159,7 +203,7 @@ const RoboAtendimento = () => {
                     <Select value={cfg.publico} onValueChange={(v) => set("publico", v as ConfigRobo["publico"])}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="novos">Só quem ainda não é lead</SelectItem>
+                        <SelectItem value="novos">Só contatos novos (sem lead ou em Novo Lead)</SelectItem>
                         <SelectItem value="todos">Todos os contatos</SelectItem>
                       </SelectContent>
                     </Select>
@@ -314,8 +358,10 @@ const RoboAtendimento = () => {
             </Card>
           </div>
         </div>
+          </TabsContent>
+        </Tabs>
 
-        {mudou && (
+        {mudou && aba === "config" && (
           <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 backdrop-blur">
             <div className="mx-auto flex max-w-5xl items-center justify-end gap-2">
               <span className="mr-auto text-sm text-muted-foreground">Alterações não salvas</span>

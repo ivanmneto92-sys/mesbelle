@@ -69,21 +69,17 @@ export function useAcoesDoLead() {
   }, [qc]);
 
   return {
-    /** Muda a etapa do funil (menos Visita/Prova Agendada, que precisam de data: ver marcarAgendado). */
+    /** Muda a etapa do funil (menos "Agendado", que precisa de data: ver marcarProvaAgendada). */
     moverEtapa: async (leadId: string, etapa: CrmFunnelStatus) => {
       const { error } = await supabase.from("leads").update({ status_funil: etapa } as never).eq("id", leadId);
       if (error) { toast.error("Não foi possível mudar a etapa: " + error.message); return false; }
       await atualizar();
       return true;
     },
-    /**
-     * Depois de agendar: visita leva o lead para "Visita Agendada" (agendado) e
-     * prova para "Prova Agendada", com a data e a hora (a aba Agenda de Provas do CRM lê daí).
-     * Antes, visita também ia para "Prova Agendada".
-     */
-    marcarAgendado: async (leadId: string, quando: Date, etapa: "agendado" | "prova_agendada") => {
+    /** Depois de agendar: leva o lead para "Agendado" com a data e a hora (a aba Agenda de Provas do CRM lê daí). */
+    marcarProvaAgendada: async (leadId: string, quando: Date) => {
       const { error } = await supabase.from("leads").update({
-        status_funil: etapa,
+        status_funil: "agendado",
         prova_data: format(quando, "yyyy-MM-dd"),
         prova_hora: format(quando, "HH:mm"),
       } as never).eq("id", leadId);

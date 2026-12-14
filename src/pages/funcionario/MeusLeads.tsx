@@ -1,3 +1,4 @@
+import { tituloEtapa } from "@/types/comercial";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { SEO } from "@/components/SEO";
@@ -12,21 +13,10 @@ import { useMeusLeads } from "@/hooks/useMeusLeads";
 import { NewLeadModal } from "@/components/crm/NewLeadModal";
 import { ClienteDetailPanel } from "@/components/crm/ClienteDetailPanel";
 
-const STATUS_LABELS: Record<string, string> = {
-  novo_lead: "Novo Lead",
-  em_atendimento: "Em Atendimento",
-  prova_agendada: "Prova Agendada",
-  agendado: "Agendado",
-  compareceu_alugou: "Compareceu e Alugou",
-  compareceu_nao_alugou: "Compareceu e Não Alugou",
-  reagendada: "Reagendada",
-  cancelada: "Cancelada",
-  no_show: "No-Show",
-};
 
 const StatusFunilBadge = ({ status }: { status?: string | null }) => (
   <Badge variant="outline" className="text-[10px]">
-    {STATUS_LABELS[status ?? ""] ?? status ?? "—"}
+    {status ? tituloEtapa(status) : "—"}
   </Badge>
 );
 

@@ -52,13 +52,13 @@ export function useMeusKpis(range: DateRange): MeusKpis {
   const agendamentos = agendamentosPeriodo ?? [];
 
   const convertidos = leadsPeriodo.filter((l) =>
-    ["compareceu_alugou"].includes(l.statusFunil ?? "")
+    ["compareceu_alugou", "contrato_assinado"].includes(l.statusFunil ?? "")
   );
 
   const clientesAtivos = meusLeads.filter((l) => l.enviadoComercial);
   const clientesSemCompra = meusLeads.filter(
     (l) =>
-      ["em_atendimento", "prova_agendada", "agendado"].includes(l.statusFunil ?? "") &&
+      ["primeiro_contato", "segundo_contato", "em_atendimento", "agendado", "reagendada"].includes(l.statusFunil ?? "") &&
       !l.enviadoComercial
   );
 

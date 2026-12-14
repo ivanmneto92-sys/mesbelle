@@ -48,7 +48,7 @@ type CmdItem = {
 
 const items: CmdItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, url: "/", roles: ["admin", "socio"], group: "Navegar" },
-  { label: "CRM — Funil de Leads", icon: Handshake, url: "/crm", roles: ["admin"], group: "Navegar" },
+  { label: "CRM de Atendimento", icon: Handshake, url: "/crm", roles: ["admin"], group: "Navegar" },
   { label: "Conversas (WhatsApp)", icon: MessageCircle, url: "/conversas", roles: ["admin", "vendedor"], group: "Navegar" },
 
   { label: "Relatório Comercial", icon: FileBarChart, url: "/comercial/relatorio", roles: ["admin"], group: "Navegar" },
@@ -83,7 +83,7 @@ const items: CmdItem[] = [
   { label: "Minhas Métricas", icon: DollarSign, url: "/minhas-metricas", roles: ["vendedor"], group: "Navegar" },
 
   { label: "Novo lead", hint: "Cadastrar cliente", icon: UserPlus, url: "/crm?new=lead", roles: ["admin"], group: "Ações rápidas" },
-  { label: "Funil de negociações", hint: "CRM", icon: Handshake, url: "/crm", roles: ["admin"], group: "Ações rápidas" },
+  { label: "Quadro de atendimentos", hint: "CRM", icon: Handshake, url: "/crm", roles: ["admin"], group: "Ações rápidas" },
   { label: "Gerar contrato", hint: "Para assinatura", icon: FileSignature, url: "/comercial/contratos", roles: ["admin"], group: "Ações rápidas" },
   { label: "Registrar retirada", hint: "Logística", icon: Package, url: "/operacional/logistica", roles: ["admin"], group: "Ações rápidas" },
 

@@ -1,3 +1,4 @@
+import { tituloEtapa } from "@/types/comercial";
 import { useNavigate } from "react-router-dom";
 import { SEO } from "@/components/SEO";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -38,17 +39,6 @@ const MetricaCard = ({ label, value, sub, icon: Icon, color }: {
   </Card>
 );
 
-const STATUS_LABELS: Record<string, string> = {
-  novo_lead: "Novo Lead",
-  em_atendimento: "Em Atendimento",
-  prova_agendada: "Prova Agendada",
-  agendado: "Agendado",
-  compareceu_alugou: "Compareceu e Alugou",
-  compareceu_nao_alugou: "Compareceu e Não Alugou",
-  reagendada: "Reagendada",
-  cancelada: "Cancelada",
-  no_show: "No-Show",
-};
 
 const MinhasMetricas = () => {
   const { range, setRange } = useDateRange();
@@ -231,7 +221,7 @@ const MinhasMetricas = () => {
                       <TableRow key={l.id}>
                         <TableCell className="text-sm font-medium">{l.nome}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="text-[10px]">{STATUS_LABELS[l.statusFunil ?? ""] ?? l.statusFunil}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{tituloEtapa(l.statusFunil)}</Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => navigate(`/meu-contrato?leadId=${l.id}`)}>

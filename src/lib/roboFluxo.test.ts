@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  escolherOpcao, estadoInicial, fluxoDoMenu, renderizar, simularMensagem, validarFluxo,
+  LARGURA_NO, MODELOS_EXEMPLO, alturaNo, escolherOpcao, estadoInicial, fluxoDoMenu, renderizar, simularMensagem, validarFluxo,
   type ContextoSimulacao, type Fluxo,
 } from "./roboFluxo";
 
@@ -103,5 +103,25 @@ describe("roboFluxo", () => {
     expect(validarFluxo(f)).toEqual([]);
     const r = simularMensagem(f, { ...ctx, noExpediente: false }, estadoInicial(), "oi");
     expect(r.envios).toEqual(["Fechado", "Olá!\n\n1 - Prova\n2 - Info"]);
+  });
+});
+
+describe("modelos e organizar", () => {
+  it("todos os modelos de exemplo são válidos", () => {
+    for (const m of MODELOS_EXEMPLO) {
+      const f = m.criar();
+      const erros = validarFluxo(f).filter((e) => m.id !== "branco" || !/Ligue o bloco Início/.test(e));
+      expect(erros, m.nome).toEqual([]);
+    }
+  });
+
+  it("organizar não sobrepõe blocos", () => {
+    const f = MODELOS_EXEMPLO[2].criar();
+    for (const a of f.nos) for (const b of f.nos) {
+      if (a.id >= b.id) continue;
+      const juntosX = Math.abs(a.x - b.x) < LARGURA_NO;
+      const juntosY = a.y < b.y + alturaNo(b) && b.y < a.y + alturaNo(a);
+      expect(juntosX && juntosY, `${a.id} x ${b.id}`).toBe(false);
+    }
   });
 });

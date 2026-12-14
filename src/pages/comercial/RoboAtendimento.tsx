@@ -13,8 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FluxoEditor } from "@/components/robo/FluxoEditor";
-import { fluxoDoMenu, type Fluxo } from "@/lib/roboFluxo";
+import { RoboFluxos } from "@/components/robo/RoboFluxos";
 import {
   listaDeOpcoes, useRoboAcoes, useRoboAtividade, useRoboConfig, type ConfigRobo, type OpcaoRobo,
 } from "@/hooks/useWhatsappRobo";
@@ -58,12 +57,6 @@ const RoboAtendimento = () => {
   const [telefonesTexto, setTelefonesTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [aba, setAba] = useState("fluxo");
-
-  // Fluxo salvo; se ainda não existe, começa com o menu simples convertido em blocos.
-  const fluxoInicial = useMemo<Fluxo | null>(() => {
-    if (!salvo) return null;
-    return salvo.fluxo?.nos?.length ? salvo.fluxo : fluxoDoMenu(salvo);
-  }, [salvo]);
 
   useEffect(() => {
     if (salvo) {
@@ -167,18 +160,10 @@ const RoboAtendimento = () => {
           </TabsList>
           <TabsContent value="fluxo" className="mt-4 space-y-3">
             <p className="text-sm text-muted-foreground">
-              Monte o atendimento ligando blocos: mensagens, menus, perguntas, condições e mudança de etapa no CRM.
-              Quem recebe resposta, expediente e limites ficam na aba <b>Configurações</b> e valem para os dois modos.
-              {salvo?.modo === "fluxo" ? " O robô está usando o fluxo." : " O robô ainda está usando o menu simples: ligue \"Robô usa este fluxo\" e salve."}
+              Monte o atendimento ligando blocos e guarde quantos modelos quiser; o robô usa o que estiver marcado como <b>em uso</b>.
+              Quem recebe resposta, expediente e limites ficam na aba <b>Configurações</b> e valem para todos os modelos.
             </p>
-            {fluxoInicial && contextoSimulacao && (
-              <FluxoEditor
-                fluxo={fluxoInicial}
-                modoFluxo={salvo?.modo === "fluxo"}
-                contexto={contextoSimulacao}
-                onSalvar={(f, usar) => acoes.salvarFluxo(f, usar ? "fluxo" : "menu")}
-              />
-            )}
+            {salvo && contextoSimulacao && <RoboFluxos cfg={salvo} contexto={contextoSimulacao} />}
           </TabsContent>
           <TabsContent value="config" className="mt-4">
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

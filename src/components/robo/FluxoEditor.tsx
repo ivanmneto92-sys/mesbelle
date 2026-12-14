@@ -7,7 +7,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import {
   AlertTriangle, Bot, Columns3, Flag, GitBranch, Headset, HelpCircle, ListOrdered, Loader2, MessageSquare,
-  Play, Plus, RotateCcw, Save, Send, Trash2, X,
+  CheckCircle2, LayoutGrid, Play, Plus, RotateCcw, Save, Send, Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CRM_KANBAN_COLUMNS } from "@/types/comercial";
 import {
-  INFO_NO, LIMITE_TEXTO, ROTULO_CAMPO_LEAD, ROTULO_REGRA, estadoInicial, noPadrao, novoId, saidasDoNo,
+  INFO_NO, LIMITE_TEXTO, ROTULO_CAMPO_LEAD, ROTULO_REGRA, estadoInicial, noPadrao, novoId, organizar, saidasDoNo,
   simularMensagem, textoDoMenu, validarFluxo,
   type CampoLead, type ContextoSimulacao, type DadosNo, type EstadoSimulacao, type Fluxo, type NoFluxo,
   type RegraCondicao, type TipoNo,
@@ -61,7 +61,14 @@ function BlocoNo({ data, selected }: NodeProps<Bloco>) {
       style={{ borderColor: selected ? info.cor : `${info.cor}55` }}
     >
       {no.tipo !== "inicio" && (
-        <Handle type="target" position={Position.Left} className="!h-4 !w-2 !rounded-sm !border-0 !bg-slate-500" />
+        // Faixa invisível na borda esquerda inteira: fica fácil soltar a ligação e a ponta
+        // da seta encosta na borda do bloco (antes ficava em cima de um conector escuro).
+        <Handle
+          type="target"
+          position={Position.Left}
+          isConnectableStart={false}
+          className="!left-0 !top-0 !h-full !w-4 !translate-x-0 !translate-y-0 !rounded-none !border-0 !bg-transparent"
+        />
       )}
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: info.cor }}>
@@ -93,7 +100,11 @@ function BlocoNo({ data, selected }: NodeProps<Bloco>) {
 }
 
 const tiposDeNo = { bloco: BlocoNo };
-const estiloLigacao = { markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 }, style: { strokeWidth: 2 } };
+const COR_LIGACAO = "#94a3b8";
+const estiloLigacao = {
+  markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: COR_LIGACAO },
+  style: { strokeWidth: 2, stroke: COR_LIGACAO },
+};
 
 const paraNos = (f: Fluxo): Bloco[] => f.nos.map((n) => ({
   id: n.id, type: "bloco", position: { x: n.x, y: n.y }, data: { no: n }, deletable: n.tipo !== "inicio",
@@ -107,11 +118,17 @@ const paraFluxo = (nos: Bloco[], ligacoes: Edge[]): Fluxo => ({
 });
 
 interface Props {
+  nome: string;
   fluxo: Fluxo;
-  modoFluxo: boolean;
+  /** Este modelo é o que o robô está usando agora. */
+  emUso: boolean;
   /** Para o simulador (mesmas mensagens e expediente do robô). */
   contexto: Omit<ContextoSimulacao, "nome" | "telefone" | "etapaCrm" | "temAgendamento">;
-  onSalvar: (fluxo: Fluxo, usarFluxo: boolean) => Promise<void>;
+  onSalvar: (nome: string, fluxo: Fluxo) => Promise<void>;
+  /** Robô passa a usar este modelo (salva antes, se tiver mudança). */
+  onUsar: () => Promise<void>;
+  /** Avisa o painel de modelos que há alteração não salva (para perguntar antes de trocar). */
+  onMudou?: (mudou: boolean) => void;
 }
 
 export function FluxoEditor(props: Props) {
@@ -122,29 +139,33 @@ export function FluxoEditor(props: Props) {
   );
 }
 
-function Editor({ fluxo, modoFluxo, contexto, onSalvar }: Props) {
+function Editor({ nome: nomeSalvo, fluxo, emUso, contexto, onSalvar, onUsar, onMudou }: Props) {
   const [nos, setNos, aoMudarNos] = useNodesState<Bloco>(paraNos(fluxo));
   const [ligacoes, setLigacoes, aoMudarLigacoes] = useEdgesState<Edge>(paraLigacoes(fluxo));
-  const [usarFluxo, setUsarFluxo] = useState(modoFluxo);
+  const [nome, setNome] = useState(nomeSalvo);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [testando, setTestando] = useState(false);
   const [adicionarAberto, setAdicionarAberto] = useState(false);
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, fitView } = useReactFlow();
   const area = useRef<HTMLDivElement>(null);
-  const salvoRef = useRef(JSON.stringify({ f: paraFluxo(paraNos(fluxo), paraLigacoes(fluxo)), m: modoFluxo }));
+  const assinatura = (f: Fluxo, n: string) => JSON.stringify({ f: paraFluxo(paraNos(f), paraLigacoes(f)), n: n.trim() });
+  const salvoRef = useRef(assinatura(fluxo, nomeSalvo));
 
-  // Quando o servidor devolve um fluxo novo (depois de salvar ou recarregar), recomeça dele.
+  // Quando o servidor devolve o modelo salvo (depois de salvar ou recarregar), recomeça dele.
   useEffect(() => {
     setNos(paraNos(fluxo));
     setLigacoes(paraLigacoes(fluxo));
-    setUsarFluxo(modoFluxo);
-    salvoRef.current = JSON.stringify({ f: paraFluxo(paraNos(fluxo), paraLigacoes(fluxo)), m: modoFluxo });
-  }, [fluxo, modoFluxo, setNos, setLigacoes]);
+    setNome(nomeSalvo);
+    salvoRef.current = assinatura(fluxo, nomeSalvo);
+  }, [fluxo, nomeSalvo, setNos, setLigacoes]);
 
   const atual = useMemo(() => paraFluxo(nos, ligacoes), [nos, ligacoes]);
+  // Para usar no robô o Início precisa estar ligado; para só guardar o modelo, não.
   const erros = useMemo(() => validarFluxo(atual), [atual]);
-  const mudou = JSON.stringify({ f: atual, m: usarFluxo }) !== salvoRef.current;
+  const errosParaSalvar = emUso ? erros : erros.filter((e) => !/Ligue o bloco Início/.test(e));
+  const mudou = JSON.stringify({ f: atual, n: nome.trim() }) !== salvoRef.current;
+  useEffect(() => { onMudou?.(mudou); }, [mudou, onMudou]);
   const noSel = nos.find((n) => n.id === selecionado)?.data.no ?? null;
 
   const aoLigar = useCallback((c: Connection) => {
@@ -181,14 +202,31 @@ function Editor({ fluxo, modoFluxo, contexto, onSalvar }: Props) {
     setSelecionado(null);
   };
 
-  const salvar = async () => {
-    if (erros.length > 0) { toast.error(erros[0]); return; }
+  const salvar = async (): Promise<boolean> => {
+    if (!nome.trim()) { toast.error("Dê um nome ao modelo."); return false; }
+    if (errosParaSalvar.length > 0) { toast.error(errosParaSalvar[0]); return false; }
     setSalvando(true);
     try {
-      await onSalvar(atual, usarFluxo);
-      toast.success(usarFluxo ? "Fluxo salvo e em uso pelo robô" : "Fluxo salvo (o robô continua no menu simples)");
+      await onSalvar(nome.trim(), atual);
+      toast.success(emUso ? "Modelo salvo: o robô já usa esta versão" : "Modelo salvo");
+      return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível salvar o fluxo");
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar o modelo");
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const usar = async () => {
+    if (erros.length > 0) { toast.error(erros[0]); return; }
+    if (mudou && !(await salvar())) return;
+    setSalvando(true);
+    try {
+      await onUsar();
+      toast.success(`O robô agora usa o modelo "${nome.trim()}"`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível usar este modelo");
     } finally {
       setSalvando(false);
     }
@@ -197,37 +235,55 @@ function Editor({ fluxo, modoFluxo, contexto, onSalvar }: Props) {
   const descartar = () => {
     setNos(paraNos(fluxo));
     setLigacoes(paraLigacoes(fluxo));
-    setUsarFluxo(modoFluxo);
+    setNome(nomeSalvo);
     setSelecionado(null);
+  };
+
+  const arrumar = () => {
+    const f = organizar(atual);
+    setNos((ns) => ns.map((n) => {
+      const no = f.nos.find((x) => x.id === n.id);
+      return no ? { ...n, position: { x: no.x, y: no.y } } : n;
+    }));
+    requestAnimationFrame(() => fitView({ padding: 0.15, duration: 300 }));
   };
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <Switch checked={usarFluxo} onCheckedChange={setUsarFluxo} />
-          Robô usa este fluxo
-        </label>
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <Input value={nome} maxLength={60} onChange={(e) => setNome(e.target.value)} aria-label="Nome do modelo"
+          className="h-9 w-64 font-medium" placeholder="Nome do modelo" />
+        {emUso ? (
+          <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Em uso pelo robô
+          </span>
+        ) : null}
         <span className={`text-sm font-medium ${mudou ? "text-destructive" : "text-muted-foreground"}`}>
-          {mudou ? "Fluxo não salvo!" : "Tudo salvo"}
+          {mudou ? "Não salvo!" : "Salvo"}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {mudou && (
             <Button variant="ghost" size="sm" onClick={descartar}><RotateCcw className="mr-1.5 h-4 w-4" /> Descartar</Button>
           )}
+          <Button variant="outline" size="sm" onClick={arrumar}><LayoutGrid className="mr-1.5 h-4 w-4" /> Organizar</Button>
           <Button variant="outline" size="sm" onClick={() => setTestando((v) => !v)}>
             <Play className="mr-1.5 h-4 w-4" /> Testar fluxo
           </Button>
-          <Button size="sm" onClick={salvar} disabled={salvando || !mudou}>
-            {salvando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />} Salvar fluxo
+          {!emUso && (
+            <Button variant="outline" size="sm" onClick={usar} disabled={salvando}>
+              <CheckCircle2 className="mr-1.5 h-4 w-4" /> Usar no robô
+            </Button>
+          )}
+          <Button size="sm" onClick={() => void salvar()} disabled={salvando || !mudou}>
+            {salvando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />} Salvar
           </Button>
         </div>
       </div>
 
-      {erros.length > 0 && (
+      {errosParaSalvar.length > 0 && (
         <div className="flex items-start gap-2 border-b bg-amber-50 px-4 py-2 text-xs text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <ul className="space-y-0.5">{erros.slice(0, 4).map((e) => <li key={e}>{e}</li>)}</ul>
+          <ul className="space-y-0.5">{errosParaSalvar.slice(0, 4).map((e) => <li key={e}>{e}</li>)}</ul>
         </div>
       )}
 
@@ -289,19 +345,7 @@ function Editor({ fluxo, modoFluxo, contexto, onSalvar }: Props) {
           <Simulador fluxo={atual} contexto={contexto} onFechar={() => setTestando(false)} />
         ) : noSel ? (
           <PainelNo key={noSel.id} no={noSel} onMudar={(d) => mudarDados(noSel.id, d)} onExcluir={() => excluir(noSel.id)} onFechar={() => setSelecionado(null)} />
-        ) : (
-          <aside className="hidden w-72 shrink-0 border-l p-4 text-sm text-muted-foreground lg:block">
-            <p className="mb-2 font-medium text-foreground">Como montar</p>
-            <ul className="list-disc space-y-1.5 pl-4">
-              <li><b>+</b> adiciona um bloco.</li>
-              <li>Arraste da bolinha da direita de um bloco até o lado esquerdo de outro para ligar.</li>
-              <li>Clique num bloco para editar o texto.</li>
-              <li>Selecione uma ligação ou bloco e aperte Delete para apagar.</li>
-              <li>Nos textos, use <code>{"{nome}"}</code> e as variáveis das perguntas, como <code>{"{data_evento}"}</code>.</li>
-              <li>Use <b>Testar fluxo</b> para conversar com o robô antes de salvar.</li>
-            </ul>
-          </aside>
-        )}
+        ) : null}
       </div>
     </div>
   );

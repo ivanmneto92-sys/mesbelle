@@ -1,6 +1,19 @@
+import type { SyntheticEvent } from "react";
 import { FileText, Loader2 } from "lucide-react";
 import { useWhatsappMidiaUrl } from "@/hooks/useWhatsapp";
 import { tamanhoLegivel, type MensagemWhatsapp } from "@/lib/whatsapp";
+
+/**
+ * Áudio gravado pelo Chrome (webm) não traz a duração: o player mostra 0:00 até tocar inteiro.
+ * Pular para "o fim" obriga o navegador a medir; depois volta ao início.
+ */
+function corrigirDuracao(e: SyntheticEvent<HTMLAudioElement>) {
+  const a = e.currentTarget;
+  if (a.duration !== Infinity && !Number.isNaN(a.duration)) return;
+  const voltar = () => { a.removeEventListener("durationchange", voltar); a.currentTime = 0; };
+  a.addEventListener("durationchange", voltar);
+  a.currentTime = 1e7;
+}
 
 /** Foto, vídeo, áudio ou arquivo dentro do balão. Sem arquivo guardado: "veja no WhatsApp". */
 export function MidiaMensagem({ m }: { m: MensagemWhatsapp }) {
@@ -29,7 +42,7 @@ export function MidiaMensagem({ m }: { m: MensagemWhatsapp }) {
     case "video":
       return <video src={url} controls preload="metadata" className="max-h-64 max-w-full rounded-md" />;
     case "audio":
-      return <audio src={url} controls preload="metadata" className="w-60 max-w-full" />;
+      return <audio src={url} controls preload="metadata" className="w-60 max-w-full" onLoadedMetadata={corrigirDuracao} />;
     default:
       return (
         <a href={url} target="_blank" rel="noreferrer" download={m.midia_nome ?? undefined}

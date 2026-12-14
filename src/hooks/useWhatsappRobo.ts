@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { wdb } from "@/lib/whatsapp";
+import type { Fluxo } from "@/lib/roboFluxo";
 
 // Robô de Atendimento do WhatsApp (menu de opções). Tudo passa por RPCs que exigem admin.
 
@@ -28,6 +29,9 @@ export interface ConfigRobo {
   limite_por_numero_hora: number;
   limite_global_hora: number;
   reinicio_horas: number;
+  /** "menu" = menu simples; "fluxo" = fluxo em nós (editor visual). */
+  modo: "menu" | "fluxo";
+  fluxo: Fluxo;
   atualizado_em: string | null;
 }
 
@@ -67,6 +71,10 @@ export function useRoboAcoes() {
   return {
     salvar: async (cfg: ConfigRobo) => { await rpc("whatsapp_robo_salvar", { _cfg: cfg }); await atualizar(); },
     ligar: async (ativo: boolean) => { await rpc("whatsapp_robo_ligar", { _ativo: ativo }); await atualizar(); },
+    salvarFluxo: async (fluxo: Fluxo, modo: "menu" | "fluxo") => {
+      await rpc("whatsapp_robo_salvar_fluxo", { _fluxo: fluxo, _modo: modo });
+      await atualizar();
+    },
   };
 }
 

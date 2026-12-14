@@ -50,8 +50,10 @@ async function extrairMensagemErro(error: unknown): Promise<string> {
   return error instanceof Error ? error.message : "Erro ao carregar Meta Ads";
 }
 
-export function useMetaAds(range: DateRange) {
+/** Gasto e resultados do Meta Ads (tráfego pago). `ativo` = false não chama a API (ex.: quem não é admin). */
+export function useMetaAds(range: DateRange, ativo = true) {
   return useQuery({
+    enabled: ativo,
     queryKey: ["meta-ads", range.from, range.to],
     queryFn: async (): Promise<MetaAdsData> => {
       const { data, error } = await supabase.functions.invoke<MetaAdsData>("meta-ads", {

@@ -10,14 +10,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
-import { Trash2, Check, ChevronsUpDown, X, CalendarIcon } from "lucide-react";
+import { Trash2, Check, ChevronsUpDown, X, CalendarIcon, UserPlus, Pencil } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Agendamento, NovoAgendamento, TipoAgendamento, TIPO_CONFIG } from "@/types/agenda";
 import { capitalizarPrimeiraLetra } from "@/lib/formatters";
 import { useVerificarCliente } from "@/hooks/useVerificarCliente";
 import { AvisoClienteExistente } from "@/components/crm/AvisoClienteExistente";
 import { useCriarAgendamento, useEditarAgendamento, useExcluirAgendamento } from "@/hooks/useAgenda";
-import { useLeadsBusca } from "@/hooks/useLeadsBusca";
+import { useAtualizarDadosLead, useLeadsBusca } from "@/hooks/useLeadsBusca";
 import { useAcervo } from "@/hooks/useAcervo";
 
 // Horários fechados de 30 em 30 min (00:00, 00:30, ... 23:30) — antes era um
@@ -68,15 +69,18 @@ interface Props {
   leadInicial?: { id: string; nome: string; telefone: string; email?: string | null };
   /** Tipo sugerido ao criar (padrão: visita) */
   tipoInicial?: TipoAgendamento;
+  /** Mostra o formulário direto na tela (ex.: coluna lateral do WhatsApp), sem pop-up por cima. */
+  embutido?: boolean;
 }
 
 export function NovoAgendamentoDialog({
-  aberto, onFechar, dataHoraInicial, agendamentoEditar, funcionarias, funcionariaIdFixo, onSalvo, leadInicial, tipoInicial,
+  aberto, onFechar, dataHoraInicial, agendamentoEditar, funcionarias, funcionariaIdFixo, onSalvo, leadInicial, tipoInicial, embutido,
 }: Props) {
   const criar = useCriarAgendamento();
   const editar = useEditarAgendamento();
   const excluir = useExcluirAgendamento();
   const { data: leads } = useLeadsBusca();
+  const atualizarLead = useAtualizarDadosLead();
   const { vestidos } = useAcervo();
 
   const modoEditar = !!agendamentoEditar;
@@ -99,8 +103,13 @@ export function NovoAgendamentoDialog({
   const [endereco, setEndereco] = useState("");
   const [tipoEvento, setTipoEvento] = useState("");
   const [dataEvento, setDataEvento] = useState("");
+  // "Editar dados": com uma cliente escolhida, nome/telefone/e-mail ficam
+  // travados (são os do cadastro). Para mudar, a pessoa clica em Editar dados
+  // e o que ela salvar vai para o próprio cadastro — nunca cria outro lead.
+  const [editandoLead, setEditandoLead] = useState(false);
 
   useEffect(() => {
+    setEditandoLead(false);
     if (agendamentoEditar) {
       setTipo(agendamentoEditar.tipo);
       setDataHora(format(arredondarParaMeiaHora(new Date(agendamentoEditar.dataHora)), "yyyy-MM-dd'T'HH:mm"));
@@ -136,10 +145,14 @@ export function NovoAgendamentoDialog({
   // pertence a uma cliente, o agendamento vai para o cadastro dela — o banco
   // garante isso em criar_agendamento_com_lead; aqui só avisamos e
   // oferecemos preencher com os dados dela.
-  const { existentes: clientesExistentes } = useVerificarCliente({
-    telefone: leadId ? "" : telefone,
-    email: leadId ? "" : email,
+  const verificaDados = !leadId || editandoLead;
+  const { existentes: clientesExistentes, bloqueantes } = useVerificarCliente({
+    telefone: verificaDados ? telefone : "",
+    email: verificaDados ? email : "",
+    ignorarId: leadId,
   });
+  const dadosTravados = !!leadId && !editandoLead;
+  const leadSelecionado = leadId ? leads?.find((l) => l.id === leadId) : undefined;
 
   // Cliente novo = criação sem lead selecionado: o banco cria o lead junto, então
   // os dados mínimos do lead (nome e telefone) são
@@ -158,6 +171,7 @@ export function NovoAgendamentoDialog({
 
   const handleSelecionarLead = (lead: { id: string; nome: string; telefone: string; email: string } | null) => {
     setLeadId(lead?.id ?? null);
+    setEditandoLead(false);
     if (lead) {
       setCliente(lead.nome);
       setTelefone(lead.telefone);
@@ -166,10 +180,46 @@ export function NovoAgendamentoDialog({
     setLeadPopoverAberto(false);
   };
 
+  /** Novo cliente: solta a cliente escolhida e limpa os campos para cadastrar outra. */
+  const handleNovoCliente = () => {
+    setLeadId(null);
+    setEditandoLead(false);
+    setCliente("");
+    setTelefone("");
+    setEmail("");
+  };
+
+  /** Desiste da edição: volta aos dados do cadastro. */
+  const cancelarEdicaoLead = () => {
+    if (leadSelecionado) handleSelecionarLead(leadSelecionado);
+    else setEditandoLead(false);
+  };
+
+  const salvarDadosLead = async (): Promise<boolean> => {
+    if (!leadId) return true;
+    if (!cliente.trim() || !telefone.trim()) {
+      toast.error("Nome e telefone são obrigatórios.");
+      return false;
+    }
+    if (bloqueantes.length > 0) {
+      toast.error(`Esse dado já pertence a ${bloqueantes[0].nome}. Se for a mesma pessoa, peça a um admin para mesclar os cadastros (CRM → Duplicados).`);
+      return false;
+    }
+    try {
+      await atualizarLead.mutateAsync({ id: leadId, nome: cliente, telefone, email });
+      setEditandoLead(false);
+      return true;
+    } catch {
+      return false; // erro já mostrado pelo hook
+    }
+  };
+
   const handleSalvar = async () => {
     if (salvandoRef.current) return;
     salvandoRef.current = true;
     try {
+      // Se ficou uma edição dos dados da cliente sem salvar, salva antes no cadastro.
+      if (editandoLead && !(await salvarDadosLead())) return;
       const payload: NovoAgendamento = {
         tipo,
         dataHora: new Date(dataHora).toISOString(),
@@ -212,18 +262,10 @@ export function NovoAgendamentoDialog({
     onFechar();
   };
 
-  const pending = criar.isPending || editar.isPending || excluir.isPending;
+  const pending = criar.isPending || editar.isPending || excluir.isPending || atualizarLead.isPending;
 
-  return (
-    <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
-      <DialogContent
-        className="max-w-md"
-        onInteractOutside={(e) => e.preventDefault()}
-        onEscapeKeyDown={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle>{modoEditar ? "Editar agendamento" : "Novo agendamento"}</DialogTitle>
-        </DialogHeader>
+  const titulo = modoEditar ? "Editar agendamento" : "Novo agendamento";
+  const formulario = (
         <div className="space-y-4 py-2">
           <div className="space-y-1">
             <Label>Tipo</Label>
@@ -347,8 +389,22 @@ export function NovoAgendamentoDialog({
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Selecionar um lead preenche nome, e-mail e telefone abaixo. Também dá pra preencher manualmente para um cliente avulso.
+              Selecionar um lead preenche nome, e-mail e telefone abaixo. Para outra pessoa, use Novo cliente.
             </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button type="button" variant={leadId ? "outline" : "default"} onClick={handleNovoCliente} disabled={pending}>
+                <UserPlus className="mr-1.5 h-4 w-4" /> Novo cliente
+              </Button>
+              <Button
+                type="button"
+                variant={editandoLead ? "default" : "outline"}
+                onClick={() => (editandoLead ? cancelarEdicaoLead() : setEditandoLead(true))}
+                disabled={!leadId || pending}
+                title={leadId ? undefined : "Escolha uma cliente cadastrada para editar os dados dela"}
+              >
+                <Pencil className="mr-1.5 h-4 w-4" /> {editandoLead ? "Cancelar edição" : "Editar dados"}
+              </Button>
+            </div>
           </div>
 
           {tipo !== "visita" && (
@@ -412,19 +468,25 @@ export function NovoAgendamentoDialog({
 
           <div className="space-y-1">
             <Label>Nome da cliente *</Label>
-            <Input placeholder="Ana Carolina Silva" value={cliente} onChange={(e) => setCliente(capitalizarPrimeiraLetra(e.target.value))} />
+            <Input placeholder="Ana Carolina Silva" value={cliente} disabled={dadosTravados} onChange={(e) => setCliente(capitalizarPrimeiraLetra(e.target.value))} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>E-mail</Label>
-              <Input type="email" placeholder="ana@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input type="email" placeholder="ana@email.com" value={email} disabled={dadosTravados} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="space-y-1">
               <Label>Telefone{modoEditar ? "" : " *"}</Label>
-              <Input placeholder="(11) 99999-9999" value={telefone} onChange={(e) => setTelefone(e.target.value)} />
+              <Input placeholder="(11) 99999-9999" value={telefone} disabled={dadosTravados} onChange={(e) => setTelefone(e.target.value)} />
             </div>
           </div>
+
+          {editandoLead && (
+            <Button type="button" className="w-full" onClick={() => void salvarDadosLead()} disabled={pending || !cliente.trim() || !telefone.trim()}>
+              {atualizarLead.isPending ? "Salvando..." : "Salvar alteração"}
+            </Button>
+          )}
 
           <AvisoClienteExistente
             existentes={clientesExistentes}
@@ -488,7 +550,9 @@ export function NovoAgendamentoDialog({
             <Textarea rows={2} placeholder="Detalhes adicionais..." value={obs} onChange={(e) => setObs(capitalizarPrimeiraLetra(e.target.value))} />
           </div>
         </div>
-        <DialogFooter className="gap-2">
+  );
+  const botoes = (
+    <>
           {modoEditar && (
             <Button
               variant="ghost"
@@ -506,7 +570,37 @@ export function NovoAgendamentoDialog({
           <Button onClick={handleSalvar} disabled={!valido || pending}>
             {pending ? "Salvando..." : modoEditar ? "Salvar alterações" : "Criar agendamento"}
           </Button>
-        </DialogFooter>
+    </>
+  );
+
+  if (embutido) {
+    if (!aberto) return null;
+    return (
+      <div className="flex flex-col">
+        <div className="flex items-center justify-between gap-2 border-b p-4">
+          <h3 className="text-base font-semibold">{titulo}</h3>
+          <Button variant="ghost" size="icon" onClick={onFechar} aria-label="Fechar">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="px-4">{formulario}</div>
+        <div className="flex flex-wrap justify-end gap-2 border-t p-4">{botoes}</div>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
+      <DialogContent
+        className="max-w-md"
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
+        <DialogHeader>
+          <DialogTitle>{titulo}</DialogTitle>
+        </DialogHeader>
+        {formulario}
+        <DialogFooter className="gap-2">{botoes}</DialogFooter>
       </DialogContent>
     </Dialog>
   );

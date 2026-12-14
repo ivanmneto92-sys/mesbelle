@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { MessageCircle, Save, User, Ruler, FileText, History, CalendarClock, X } from "lucide-react";
+import { MessageCircle, Save, User, Ruler, FileText, History, CalendarClock, X, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useVerificarCliente } from "@/hooks/useVerificarCliente";
 import { AvisoClienteExistente } from "./AvisoClienteExistente";
@@ -23,9 +23,12 @@ interface ClienteDetailPanelProps {
   onAbrirLead?: (leadId: string) => void;
   /** Abre a conversa do lead na aba Conversas (WhatsApp dentro do CRM). */
   onConversar?: (leadId: string) => void;
+  /** Só é passado para admin: mostra o botão Excluir cliente. */
+  onExcluirLead?: (leadId: string) => Promise<boolean>;
 }
 
-export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead, onUpdateMedidas, onAbrirLead, onConversar }: ClienteDetailPanelProps) {
+export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead, onUpdateMedidas, onAbrirLead, onConversar, onExcluirLead }: ClienteDetailPanelProps) {
+  const [excluindo, setExcluindo] = useState(false);
   const [activeSection, setActiveSection] = useState<"dados" | "medidas" | "notas" | "historico">("dados");
   const [editData, setEditData] = useState<Partial<Lead>>({});
   const [editMedidas, setEditMedidas] = useState<Omit<MedidasCliente, "leadId">>({
@@ -104,6 +107,15 @@ export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead,
     setProvaDataLocal("");
     setProvaHoraLocal("");
     toast.success("Prova removida");
+  };
+
+  const handleExcluir = async () => {
+    if (!onExcluirLead) return;
+    if (!confirm(`Excluir o cadastro de ${lead.nome}? Somem junto as medidas, negociações em aberto e contratos não assinados. Os agendamentos ficam na agenda, sem cliente ligada. Não dá para desfazer.`)) return;
+    setExcluindo(true);
+    const ok = await onExcluirLead(lead.id);
+    setExcluindo(false);
+    if (ok) onClose();
   };
 
   const sections = [
@@ -278,6 +290,14 @@ export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead,
             {!lead.provaData && !lead.enviadoComercial && (
               <p className="text-sm text-muted-foreground text-center py-4">Nenhuma atividade registrada</p>
             )}
+          </div>
+        )}
+
+        {onExcluirLead && (
+          <div className="mt-8 border-t pt-4">
+            <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={handleExcluir} disabled={excluindo}>
+              <Trash2 className="mr-2 h-4 w-4" /> {excluindo ? "Excluindo..." : "Excluir cliente"}
+            </Button>
           </div>
         )}
       </SheetContent>

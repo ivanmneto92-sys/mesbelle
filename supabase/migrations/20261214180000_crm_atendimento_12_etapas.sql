@@ -227,3 +227,33 @@ end;
 $$;
 revoke all on function public.mesclar_leads(uuid, uuid, jsonb) from public, anon;
 grant execute on function public.mesclar_leads(uuid, uuid, jsonb) to authenticated;
+
+-- 6. Dono do lead = primeira atendente que responder a conversa pelo CRM.
+--    Vale para lead ainda sem dono (sem criado_por e sem atendido_por), como os que
+--    nascem sozinhos pelo WhatsApp. Robô (criada_por nulo) e "apagar mensagem" não contam.
+create or replace function public.fn_whatsapp_resposta_define_dono()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.criada_por is null or new.apagar_mid is not null then
+    return new;
+  end if;
+  update public.leads l
+     set atendido_por = new.criada_por
+    from public.whatsapp_conversas c
+   where c.id = new.conversa_id
+     and l.id = c.lead_id
+     and l.atendido_por is null
+     and l.criado_por is null;
+  return new;
+end;
+$$;
+revoke all on function public.fn_whatsapp_resposta_define_dono() from public, anon, authenticated;
+
+drop trigger if exists trg_whatsapp_resposta_define_dono on public.whatsapp_saida;
+create trigger trg_whatsapp_resposta_define_dono
+  after insert on public.whatsapp_saida
+  for each row execute function public.fn_whatsapp_resposta_define_dono();

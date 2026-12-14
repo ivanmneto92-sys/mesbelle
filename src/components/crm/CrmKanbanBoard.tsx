@@ -139,7 +139,7 @@ export function CrmKanbanBoard({ leads, onStatusChange, onLeadClick, onEnviarCom
                                       </div>
                                       {item.enviadoComercial ? (
                                         <Badge className="mt-2 text-[10px] bg-primary/15 text-primary border-0">No Comercial</Badge>
-                                      ) : (col.id === "em_atendimento" || col.id === "agendado") && (
+                                      ) : (
                                         <Button
                                           size="sm"
                                           variant="outline"

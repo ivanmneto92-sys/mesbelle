@@ -66,6 +66,7 @@ export const MIDIA_MAX_BYTES = 20 * 1024 * 1024;
 const MIME_POR_EXTENSAO: Record<string, string> = {
   jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
   mp4: "video/mp4", mov: "video/quicktime",
+  mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", aac: "audio/aac",
   pdf: "application/pdf", doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel",
@@ -74,7 +75,8 @@ const MIME_POR_EXTENSAO: Record<string, string> = {
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   csv: "text/csv", txt: "text/plain", zip: "application/zip",
 };
-const MIMES_ENVIO = new Set(Object.values(MIME_POR_EXTENSAO));
+/** audio/webm só vem do gravador do navegador (Chrome/Edge); não entra no seletor de arquivos. */
+const MIMES_ENVIO = new Set([...Object.values(MIME_POR_EXTENSAO), "audio/webm"]);
 export const ACEITA_ARQUIVOS = Object.keys(MIME_POR_EXTENSAO).map((e) => `.${e}`).join(",");
 
 /** Confere tipo e tamanho; devolve o tipo a gravar ou o motivo da recusa. */
@@ -84,8 +86,29 @@ export function validarArquivo(a: { name: string; type: string; size: number }):
   const tipo = a.type.split(";")[0].trim().toLowerCase();
   const ext = a.name.includes(".") ? a.name.split(".").pop()!.toLowerCase() : "";
   const mime = MIMES_ENVIO.has(tipo) ? tipo : MIME_POR_EXTENSAO[ext];
-  if (!mime) return { erro: "Tipo de arquivo não permitido. Envie foto, vídeo (mp4), PDF, Word, Excel, PowerPoint, CSV, TXT ou ZIP." };
+  if (!mime) return { erro: "Tipo de arquivo não permitido. Envie foto, vídeo (mp4), áudio (mp3, m4a, ogg), PDF, Word, Excel, PowerPoint, CSV, TXT ou ZIP." };
   return { mime };
+}
+
+/** Nome do arquivo gravado pelo microfone do CRM: o conector manda esses como mensagem de voz (não como arquivo de áudio). */
+export const PREFIXO_MENSAGEM_DE_VOZ = "mensagem-de-voz";
+
+/** Formato que o navegador sabe gravar, na ordem de preferência (ogg/opus é o da mensagem de voz do WhatsApp). */
+export function formatoDeGravacao(suporta: (mime: string) => boolean): { mime: string; ext: string } | null {
+  const opcoes = [
+    { gravar: "audio/ogg;codecs=opus", mime: "audio/ogg", ext: "ogg" },   // Firefox
+    { gravar: "audio/webm;codecs=opus", mime: "audio/webm", ext: "webm" }, // Chrome, Edge
+    { gravar: "audio/webm", mime: "audio/webm", ext: "webm" },
+    { gravar: "audio/mp4", mime: "audio/mp4", ext: "m4a" },               // Safari
+  ];
+  const o = opcoes.find((x) => suporta(x.gravar));
+  return o ? { mime: o.mime, ext: o.ext } : null;
+}
+
+/** "0:07", "1:32". */
+export function duracaoLegivel(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /** "1,4 MB", "820 KB". */

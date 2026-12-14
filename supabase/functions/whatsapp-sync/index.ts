@@ -385,7 +385,8 @@ Deno.serve(async (req) => {
           const comMidia = !!saida.midia_path;
           const tipoMidia: TipoMidia = !comMidia ? "outro"
             : String(saida.midia_mime).startsWith("image/") ? "imagem"
-            : String(saida.midia_mime).startsWith("video/") ? "video" : "documento";
+            : String(saida.midia_mime).startsWith("video/") ? "video"
+            : String(saida.midia_mime).startsWith("audio/") ? "audio" : "documento";
           const dadosMidia = comMidia ? {
             tipo: "midia", midia_tipo: tipoMidia, midia_path: saida.midia_path, midia_nome: saida.midia_nome,
             midia_mime: saida.midia_mime, midia_tamanho: saida.midia_tamanho,

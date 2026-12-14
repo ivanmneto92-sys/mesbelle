@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formaDeEnvio, mimeSeguro, nomeDaMidia } from "../src/midia";
+import { ehMensagemDeVoz, formaDeEnvio, mimeSeguro, nomeDaMidia, precisaConverter } from "../src/midia";
 
 describe("mimeSeguro", () => {
   it("aceita os conhecidos e tira parâmetros", () => {
@@ -28,5 +28,23 @@ describe("formaDeEnvio", () => {
     expect(formaDeEnvio("video/mp4")).toBe("video");
     expect(formaDeEnvio("application/vnd.ms-excel")).toBe("documento");
     expect(formaDeEnvio("text/csv")).toBe("documento");
+    expect(formaDeEnvio("audio/webm")).toBe("audio");
+    expect(formaDeEnvio("audio/mpeg")).toBe("audio");
+  });
+});
+
+describe("mensagem de voz", () => {
+  it("só o que o microfone do CRM gravou vai como voz", () => {
+    expect(ehMensagemDeVoz("mensagem-de-voz.webm")).toBe(true);
+    expect(ehMensagemDeVoz("Mensagem-de-Voz.m4a")).toBe(true);
+    expect(ehMensagemDeVoz("musica.mp3")).toBe(false);
+  });
+  it("voz sempre converte; áudio comum só quando o celular não toca o formato", () => {
+    expect(precisaConverter("audio/ogg", true)).toBe(true);
+    expect(precisaConverter("audio/webm", true)).toBe(true);
+    expect(precisaConverter("audio/mpeg", false)).toBe(false);
+    expect(precisaConverter("audio/mp4", false)).toBe(false);
+    expect(precisaConverter("audio/ogg; codecs=opus", false)).toBe(false);
+    expect(precisaConverter("audio/webm", false)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  conexaoViva, formatarCodigo, formatarTelefone, horaCurta, nomeDaConversa, nomeSeguroDeArquivo, tamanhoLegivel, validarArquivo,
+  conexaoViva, duracaoLegivel, formatoDeGravacao, formatarCodigo, formatarTelefone, horaCurta, nomeDaConversa, nomeSeguroDeArquivo, tamanhoLegivel, validarArquivo,
   estadoDoEnvio, type ConexaoWhatsapp,
 } from "./whatsapp";
 
@@ -56,6 +56,15 @@ describe("arquivos", () => {
     expect(validarArquivo(arq("f.mp4", "video/mp4"))).toEqual({ mime: "video/mp4" });
   });
 
+  it("aceita áudio: anexado (mp3, m4a, ogg) e gravado no navegador (webm)", () => {
+    expect(validarArquivo(arq("musica.mp3", "audio/mpeg"))).toEqual({ mime: "audio/mpeg" });
+    expect(validarArquivo(arq("musica.mp3", "audio/mp3"))).toEqual({ mime: "audio/mpeg" }); // Windows
+    expect(validarArquivo(arq("nota.m4a", ""))).toEqual({ mime: "audio/mp4" });
+    expect(validarArquivo(arq("voz.opus", ""))).toEqual({ mime: "audio/ogg" });
+    expect(validarArquivo(arq("mensagem-de-voz.webm", "audio/webm"))).toEqual({ mime: "audio/webm" });
+    expect("erro" in validarArquivo(arq("video.webm", "video/webm"))).toBe(true);
+  });
+
   it("recusa tipo perigoso, vazio e acima de 20 MB", () => {
     for (const a of [arq("x.html", "text/html"), arq("x.svg", "image/svg+xml"), arq("x.exe", "application/x-msdownload"), arq("semextensao", "")])
       expect("erro" in validarArquivo(a)).toBe(true);
@@ -86,5 +95,19 @@ describe("estadoDoEnvio", () => {
     expect(estadoDoEnvio(msg("falhou", 5, "este número não tem WhatsApp"), agora))
       .toEqual({ tipo: "falhou", texto: "Não enviada: este número não tem WhatsApp" });
     expect(estadoDoEnvio(msg("falhou"), agora)?.texto).toBe("Não enviada");
+  });
+});
+
+describe("gravação de áudio", () => {
+  it("escolhe o formato que o navegador grava, preferindo ogg/opus", () => {
+    expect(formatoDeGravacao((m) => m.startsWith("audio/ogg") || m.startsWith("audio/webm"))).toEqual({ mime: "audio/ogg", ext: "ogg" });
+    expect(formatoDeGravacao((m) => m === "audio/webm;codecs=opus")).toEqual({ mime: "audio/webm", ext: "webm" }); // Chrome
+    expect(formatoDeGravacao((m) => m === "audio/mp4")).toEqual({ mime: "audio/mp4", ext: "m4a" });               // Safari
+    expect(formatoDeGravacao(() => false)).toBeNull();
+  });
+  it("cronômetro", () => {
+    expect(duracaoLegivel(0)).toBe("0:00");
+    expect(duracaoLegivel(7.9)).toBe("0:07");
+    expect(duracaoLegivel(92)).toBe("1:32");
   });
 });

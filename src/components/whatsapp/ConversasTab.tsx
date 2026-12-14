@@ -16,6 +16,7 @@ import { ACEITA_ARQUIVOS, conexaoViva, estadoDoEnvio, horaCurta, nomeDaConversa,
 import { MidiaMensagem } from "./MidiaMensagem";
 import { FotoContato } from "./FotoContato";
 import { EmojiPicker } from "./EmojiPicker";
+import { GravadorAudio } from "./GravadorAudio";
 import { CatalogoDialog } from "./CatalogoDialog";
 import { ClientePanel } from "./ClientePanel";
 import { ConectarWhatsappDialog } from "./ConectarWhatsappDialog";
@@ -185,8 +186,9 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [clienteAberto, setClienteAberto] = useState(false);
   const [catalogoAberto, setCatalogoAberto] = useState(false);
+  const [gravando, setGravando] = useState(false);
   const seletor = useRef<HTMLInputElement>(null);
-  const previa = useMemo(() => (arquivo && arquivo.type.startsWith("image/") ? URL.createObjectURL(arquivo) : null), [arquivo]);
+  const previa = useMemo(() => (arquivo && /^(image|audio)\//.test(arquivo.type) ? URL.createObjectURL(arquivo) : null), [arquivo]);
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);
 
   const escolher = (a: File | null | undefined) => {
@@ -227,7 +229,11 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
     if ((!t && !arquivo) || enviando) return;
     setEnviando(true);
     try {
-      if (arquivo) await acoes.enviarArquivo(conversa.id, arquivo, t);
+      if (arquivo?.type.startsWith("audio/")) {
+        // áudio no WhatsApp não tem legenda: o texto vai como mensagem logo depois
+        await acoes.enviarArquivo(conversa.id, arquivo, "");
+        if (t) await acoes.enviar(conversa.id, t);
+      } else if (arquivo) await acoes.enviarArquivo(conversa.id, arquivo, t);
       else await acoes.enviar(conversa.id, t);
       setTexto("");
       setArquivo(null);
@@ -290,10 +296,11 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
       <footer className="border-t border-[#E9EDEF] bg-[#F0F2F5]">
         {arquivo && (
           <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2 text-sm">
-            {previa ? <img src={previa} alt="" className="h-12 w-12 rounded object-cover" /> : <FileText className="h-8 w-8 text-muted-foreground" />}
+            {previa && arquivo.type.startsWith("image/") ? <img src={previa} alt="" className="h-12 w-12 rounded object-cover" /> : <FileText className="h-8 w-8 text-muted-foreground" />}
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{arquivo.name}</p>
-              <p className="text-xs text-muted-foreground">{tamanhoLegivel(arquivo.size)} · o texto abaixo vai como legenda</p>
+              <p className="text-xs text-muted-foreground">{tamanhoLegivel(arquivo.size)} · {arquivo.type.startsWith("audio/") ? "o texto abaixo vai logo depois do áudio" : "o texto abaixo vai como legenda"}</p>
+              {previa && arquivo.type.startsWith("audio/") && <audio src={previa} controls preload="metadata" className="mt-1 h-8 w-60 max-w-full" />}
             </div>
             <Button variant="ghost" size="icon" onClick={() => setArquivo(null)} aria-label="Remover arquivo" disabled={enviando}>
               <X className="h-4 w-4" />
@@ -301,6 +308,7 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
           </div>
         )}
         <div className="p-2 flex items-end gap-2">
+          {!gravando && <>
           <input ref={seletor} type="file" hidden accept={ACEITA_ARQUIVOS}
             onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = ""; }} />
           <Button variant="ghost" size="icon" onClick={() => seletor.current?.click()} disabled={!podeEnviar || enviando} aria-label="Anexar arquivo">
@@ -327,9 +335,15 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
               if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); }
             }}
           />
-          <Button size="icon" className="bg-[#00A884] text-white hover:bg-[#008f6f]" onClick={enviar} disabled={!podeEnviar || enviando || (!texto.trim() && !arquivo)} aria-label="Enviar">
-            {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
+          </>}
+          {(gravando || (!texto.trim() && !arquivo && !enviando)) ? (
+            <GravadorAudio disabled={!podeEnviar} onMudarEstado={setGravando}
+              onEnviar={(audio) => acoes.enviarArquivo(conversa.id, audio, "")} />
+          ) : (
+            <Button size="icon" className="bg-[#00A884] text-white hover:bg-[#008f6f]" onClick={enviar} disabled={!podeEnviar || enviando || (!texto.trim() && !arquivo)} aria-label="Enviar">
+              {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            </Button>
+          )}
         </div>
       </footer>
       </div>

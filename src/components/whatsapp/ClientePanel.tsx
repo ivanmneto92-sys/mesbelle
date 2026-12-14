@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { addDays, format, setHours, setMinutes, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarPlus, Loader2, UserPlus } from "lucide-react";
@@ -23,6 +23,8 @@ interface Props {
   fotoPath?: string | null;
   /** Texto pronto (ex.: confirmação do horário) que vai para o campo de mensagem, para revisar e enviar. */
   onSugerirTexto: (texto: string) => void;
+  /** Muda a cada pedido de agendar vindo de fora (etapa "Agendado" escolhida no topo da conversa). */
+  pedidoAgendar?: number;
 }
 
 const primeiroNome = (n: string) => n.trim().split(/\s+/)[0] ?? "";
@@ -31,13 +33,16 @@ const quando = (d: Date) => format(d, "EEEE, dd/MM 'às' HH:mm", { locale: ptBR 
 /** Sugestão de horário: amanhã às 10h. */
 const horarioSugerido = () => setMinutes(setHours(startOfDay(addDays(new Date(), 1)), 10), 0);
 
-export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPath, onSugerirTexto }: Props) {
+export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPath, onSugerirTexto, pedidoAgendar }: Props) {
   const { data: lead, isLoading } = useLeadDaConversa(leadId);
   const { data: proximos = [] } = useProximosAgendamentos(leadId);
   const acoes = useAcoesDoLead();
   const criarLead = useCriarLeadDaConversa();
   const [criarAberto, setCriarAberto] = useState(false);
   const [agendar, setAgendar] = useState<{ tipo: TipoAgendamento; inicial: Date } | null>(null);
+  useEffect(() => {
+    if (pedidoAgendar) setAgendar({ tipo: "visita", inicial: horarioSugerido() });
+  }, [pedidoAgendar]);
 
   if (!leadId) {
     // O cadastro abre aqui mesmo, na coluna lateral (sem pop-up), para dar

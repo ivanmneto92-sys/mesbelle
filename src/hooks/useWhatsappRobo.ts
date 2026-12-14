@@ -32,8 +32,12 @@ export interface ConfigRobo {
   /** "menu" = menu simples; "fluxo" = fluxo em nós (editor visual). */
   modo: "menu" | "fluxo";
   fluxo: Fluxo;
+  /** Modelo cujo desenho está em uso no robô (quando modo = "fluxo"). */
+  modelo_ativo: string | null;
   atualizado_em: string | null;
 }
+
+export interface ModeloRobo { id: string; nome: string; fluxo: Fluxo; atualizado_em: string }
 
 export interface AtividadeRobo {
   respostas_hoje: number;
@@ -56,6 +60,13 @@ export function useRoboConfig() {
   });
 }
 
+export function useRoboModelos() {
+  return useQuery({
+    queryKey: ["whatsapp-robo", "modelos"],
+    queryFn: () => rpc<ModeloRobo[]>("whatsapp_robo_modelos_listar"),
+  });
+}
+
 export function useRoboAtividade() {
   return useQuery({
     queryKey: ["whatsapp-robo", "atividade"],
@@ -71,6 +82,15 @@ export function useRoboAcoes() {
   return {
     salvar: async (cfg: ConfigRobo) => { await rpc("whatsapp_robo_salvar", { _cfg: cfg }); await atualizar(); },
     ligar: async (ativo: boolean) => { await rpc("whatsapp_robo_ligar", { _ativo: ativo }); await atualizar(); },
+    /** Cria (id nulo) ou atualiza um modelo; devolve o id. */
+    salvarModelo: async (id: string | null, nome: string, fluxo: Fluxo) => {
+      const novo = await rpc<string>("whatsapp_robo_modelo_salvar", { _id: id, _nome: nome, _fluxo: fluxo });
+      await atualizar();
+      return novo;
+    },
+    excluirModelo: async (id: string) => { await rpc("whatsapp_robo_modelo_excluir", { _id: id }); await atualizar(); },
+    /** Robô passa a usar o modelo (ou volta ao menu simples com null). */
+    usarModelo: async (id: string | null) => { await rpc("whatsapp_robo_modelo_usar", { _id: id }); await atualizar(); },
     salvarFluxo: async (fluxo: Fluxo, modo: "menu" | "fluxo") => {
       await rpc("whatsapp_robo_salvar_fluxo", { _fluxo: fluxo, _modo: modo });
       await atualizar();

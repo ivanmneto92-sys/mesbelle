@@ -111,7 +111,7 @@ export function fluxoDoMenu(cfg: {
     nos.push(resp);
     ligacoes.push({ de: menu.id, saida: opcoes[i].id, para: resp.id });
   });
-  return { nos, ligacoes };
+  return organizar({ nos, ligacoes });
 }
 
 // ── Validação (mesmas regras de whatsapp_robo_salvar_fluxo) ──────────────────
@@ -298,3 +298,141 @@ export function simularMensagem(f: Fluxo, ctx: ContextoSimulacao, estado: Estado
 }
 
 export const estadoInicial = (etapaCrm = "novo_lead"): EstadoSimulacao => ({ situacao: "novo", erros: 0, variaveis: {}, etapaCrm });
+
+// ── Organizar (layout automático) ────────────────────────────────────────────
+
+export const LARGURA_NO = 240;
+const DISTANCIA_X = 340;
+const ESPACO_Y = 40;
+/** Altura aproximada de um bloco no desenho (cabeçalho + uma linha por saída). */
+export const alturaNo = (no: NoFluxo) => 64 + (saidasDoNo(no).length ? 8 + 24 * saidasDoNo(no).length : 0);
+
+/** Arruma os blocos em colunas, da esquerda para a direita, seguindo as ligações a partir do Início. */
+export function organizar(f: Fluxo): Fluxo {
+  const coluna = new Map<string, number>();
+  const ordem: string[] = [];
+  const inicio = f.nos.find((n) => n.tipo === "inicio");
+  const fila: string[] = inicio ? [inicio.id] : [];
+  if (inicio) coluna.set(inicio.id, 0);
+  while (fila.length) {
+    const id = fila.shift()!;
+    ordem.push(id);
+    const no = f.nos.find((n) => n.id === id);
+    if (!no) continue;
+    for (const s of saidasDoNo(no)) {
+      const para = f.ligacoes.find((l) => l.de === id && l.saida === s.id)?.para;
+      if (para && !coluna.has(para)) { coluna.set(para, coluna.get(id)! + 1); fila.push(para); }
+    }
+  }
+  // Blocos soltos (sem caminho a partir do Início) vão para uma coluna no fim.
+  const ultima = Math.max(0, ...coluna.values()) + 1;
+  for (const n of f.nos) if (!coluna.has(n.id)) { coluna.set(n.id, ultima); ordem.push(n.id); }
+
+  const alturaColuna = new Map<number, number>();
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const id of ordem) {
+    const no = f.nos.find((n) => n.id === id)!;
+    const c = coluna.get(id)!;
+    const y = alturaColuna.get(c) ?? 0;
+    pos.set(id, { x: c * DISTANCIA_X, y });
+    alturaColuna.set(c, y + alturaNo(no) + ESPACO_Y);
+  }
+  // Centraliza cada coluna na altura da maior.
+  const maior = Math.max(0, ...alturaColuna.values());
+  return {
+    ...f,
+    nos: f.nos.map((n) => {
+      const p = pos.get(n.id)!;
+      const c = coluna.get(n.id)!;
+      return { ...n, x: p.x, y: p.y + Math.round((maior - (alturaColuna.get(c) ?? 0)) / 2) };
+    }),
+  };
+}
+
+// ── Modelos de exemplo ───────────────────────────────────────────────────────
+
+/** Monta um fluxo a partir de uma lista simples de blocos e ligações (as posições vêm de organizar()). */
+function montar(nos: Array<Omit<NoFluxo, "x" | "y">>, ligacoes: Array<[string, string, string]>): Fluxo {
+  return organizar({
+    nos: nos.map((n) => ({ ...n, x: 0, y: 0 })),
+    ligacoes: ligacoes.map(([de, saida, para]) => ({ de, saida, para })),
+  });
+}
+
+const FORA = "Estamos fora do horário de atendimento agora, mas sua mensagem ficou registrada e respondemos assim que voltarmos. 🌙";
+
+export interface ModeloExemplo { id: string; nome: string; descricao: string; criar: () => Fluxo }
+
+export const MODELOS_EXEMPLO: ModeloExemplo[] = [
+  {
+    id: "agendamento",
+    nome: "Agendamento de visita",
+    descricao: "Pergunta data e tipo do evento, guarda no cadastro e passa para a equipe marcar o horário.",
+    criar: () => montar([
+      { id: "inicio", tipo: "inicio", dados: {} },
+      { id: "exp", tipo: "condicao", dados: { regra: "expediente" } },
+      { id: "fora", tipo: "mensagem", dados: { texto: FORA } },
+      { id: "oi", tipo: "mensagem", dados: { texto: "Olá, {nome}! 💛 Que bom te ver por aqui. Vou te fazer duas perguntinhas rápidas para agilizar seu atendimento." } },
+      { id: "data", tipo: "pergunta", dados: { texto: "Qual a data do seu evento? (ex.: 20/03/2027)", variavel: "data_evento", campo_lead: "data_evento" } },
+      { id: "tipo", tipo: "pergunta", dados: { texto: "E qual é o evento? (casamento, formatura, debutante…)", variavel: "tipo_evento", campo_lead: "tipo_evento" } },
+      { id: "crm", tipo: "etapa", dados: { etapa: "em_atendimento" } },
+      { id: "eq", tipo: "atendente", dados: { texto: "Perfeito! Anotei: {tipo_evento} em {data_evento}. ✨ Uma pessoa da nossa equipe já te manda os horários disponíveis para a visita." } },
+    ], [
+      ["inicio", "proximo", "exp"], ["exp", "sim", "oi"], ["exp", "nao", "fora"], ["fora", "proximo", "oi"],
+      ["oi", "proximo", "data"], ["data", "proximo", "tipo"], ["tipo", "proximo", "crm"], ["crm", "proximo", "eq"],
+    ]),
+  },
+  {
+    id: "preco",
+    nome: "Perguntou preço",
+    descricao: "Se a mensagem fala de preço ou valor, explica e pede a data; senão, mostra o menu.",
+    criar: () => montar([
+      { id: "inicio", tipo: "inicio", dados: {} },
+      { id: "preco", tipo: "condicao", dados: { regra: "palavra", palavras: "preço, preco, valor, quanto custa, quanto fica" } },
+      { id: "valores", tipo: "mensagem", dados: { texto: "Os valores dependem do modelo e da data do evento, {nome}. 💛 Assim que você me disser a data, a equipe te passa as opções disponíveis e os preços." } },
+      { id: "data", tipo: "pergunta", dados: { texto: "Qual a data do seu evento?", variavel: "data_evento", campo_lead: "data_evento" } },
+      { id: "eq1", tipo: "atendente", dados: { texto: "Obrigada! Já passei para a equipe, que te responde por aqui com as opções para {data_evento}. ✨" } },
+      { id: "menu", tipo: "menu", dados: { texto: "Olá, {nome}! 💛 Aqui é a Més Belle. Como posso te ajudar? Responda com o número:", opcoes: [
+        { id: "o1", titulo: "Agendar uma visita" }, { id: "o2", titulo: "Já sou cliente" }, { id: "o3", titulo: "Outro assunto" },
+      ] } },
+      { id: "eq2", tipo: "atendente", dados: { texto: "Que alegria! Uma pessoa da equipe te manda os horários por aqui. ✨" } },
+      { id: "eq3", tipo: "atendente", dados: { texto: "Certo! Me conta sua dúvida que a equipe te ajuda por aqui." } },
+      { id: "eq4", tipo: "atendente", dados: { texto: "Tudo bem! Pode escrever que a equipe te responde por aqui." } },
+    ], [
+      ["inicio", "proximo", "preco"], ["preco", "sim", "valores"], ["preco", "nao", "menu"], ["valores", "proximo", "data"],
+      ["data", "proximo", "eq1"], ["menu", "o1", "eq2"], ["menu", "o2", "eq3"], ["menu", "o3", "eq4"],
+    ]),
+  },
+  {
+    id: "com_horario",
+    nome: "Cliente com horário marcado",
+    descricao: "Quem já tem horário pode confirmar, remarcar ou cancelar; quem não tem vai para o menu.",
+    criar: () => montar([
+      { id: "inicio", tipo: "inicio", dados: {} },
+      { id: "tem", tipo: "condicao", dados: { regra: "tem_agendamento" } },
+      { id: "m1", tipo: "menu", dados: { texto: "Olá, {nome}! 💛 Vi que você tem um horário marcado com a gente. O que deseja?", opcoes: [
+        { id: "c", titulo: "Confirmar presença" }, { id: "r", titulo: "Remarcar" }, { id: "x", titulo: "Cancelar" },
+      ] } },
+      { id: "ok", tipo: "fim", dados: { texto: "Presença confirmada! Te esperamos no ateliê. ✨" } },
+      { id: "reag", tipo: "etapa", dados: { etapa: "reagendada" } },
+      { id: "eqr", tipo: "atendente", dados: { texto: "Sem problemas! A equipe te manda novos horários por aqui." } },
+      { id: "canc", tipo: "etapa", dados: { etapa: "cancelada" } },
+      { id: "eqc", tipo: "atendente", dados: { texto: "Tudo bem, vamos cancelar. Se quiser remarcar depois, é só chamar. 💛" } },
+      { id: "m2", tipo: "menu", dados: { texto: "Olá, {nome}! 💛 Aqui é a Més Belle. Como posso te ajudar?", opcoes: [
+        { id: "a", titulo: "Agendar uma visita" }, { id: "b", titulo: "Outro assunto" },
+      ] } },
+      { id: "eqa", tipo: "atendente", dados: { texto: "Que alegria! A equipe te manda os horários por aqui. ✨" } },
+      { id: "eqb", tipo: "atendente", dados: { texto: "Pode escrever que a equipe te responde por aqui." } },
+    ], [
+      ["inicio", "proximo", "tem"], ["tem", "sim", "m1"], ["tem", "nao", "m2"],
+      ["m1", "c", "ok"], ["m1", "r", "reag"], ["reag", "proximo", "eqr"], ["m1", "x", "canc"], ["canc", "proximo", "eqc"],
+      ["m2", "a", "eqa"], ["m2", "b", "eqb"],
+    ]),
+  },
+  {
+    id: "branco",
+    nome: "Em branco",
+    descricao: "Só o bloco Início, para montar do zero.",
+    criar: () => ({ nos: [{ id: "inicio", tipo: "inicio", x: 0, y: 0, dados: {} }], ligacoes: [] }),
+  },
+];

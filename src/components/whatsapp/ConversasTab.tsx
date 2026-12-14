@@ -277,11 +277,20 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
         </button>
         {conversa.lead_id && etapaAtual && (
           <Select value={etapaAtual} onValueChange={(v) => void mudarEtapa(v as CrmFunnelStatus)}>
-            <SelectTrigger className="h-9 w-auto min-w-[10rem] max-w-[14rem] bg-white" aria-label="Etapa no CRM">
-              <SelectValue />
+            {/* Mesmas cores das colunas do CRM. */}
+            <SelectTrigger
+              className={`h-9 w-auto min-w-[10rem] max-w-[14rem] border font-medium ${CRM_KANBAN_COLUMNS.find((c) => c.id === etapaAtual)?.colorClass ?? "bg-white"}`}
+              aria-label="Etapa no CRM"
+            >
+              {/* Texto simples no botão (a pílula colorida fica só na lista). */}
+              <SelectValue>{CRM_KANBAN_COLUMNS.find((c) => c.id === etapaAtual)?.title ?? etapaAtual}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {CRM_KANBAN_COLUMNS.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+              {CRM_KANBAN_COLUMNS.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${c.colorClass}`}>{c.title}</span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}

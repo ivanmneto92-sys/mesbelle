@@ -44,12 +44,6 @@ const navGroupsAdmin: { label: string; items: NavEntry[] }[] = [
     ],
   },
   {
-    label: "CRM",
-    items: [
-      { title: "CRM de Atendimento", url: "/crm", icon: Handshake, roles: ["admin"] },
-    ],
-  },
-  {
     label: "Comercial",
     items: [
       {
@@ -57,6 +51,7 @@ const navGroupsAdmin: { label: string; items: NavEntry[] }[] = [
         icon: ShoppingBag,
         roles: ["admin", "vendedor", "socio"],
         children: [
+          { title: "CRM de Atendimento", url: "/crm", icon: Handshake, roles: ["admin"] },
           { title: "Conversas", url: "/conversas", icon: MessageCircle, roles: ["admin", "vendedor"] },
           { title: "Robô de Atendimento", url: "/conversas/robo", icon: Bot, roles: ["admin"] },
           { title: "Novo Aluguel", url: "/minha-venda", icon: ShoppingBag, roles: ["admin"] },

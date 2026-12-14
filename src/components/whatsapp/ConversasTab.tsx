@@ -4,7 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, ArrowLeft, Ban, Bot, Check, Clock, FileText, Link2Off, Shirt, Loader2, MessageCircle, Paperclip, Search, Send, UserRound, Wifi, WifiOff, X } from "lucide-react";
-import { CRM_KANBAN_COLUMNS } from "@/types/comercial";
+import { CRM_KANBAN_COLUMNS, type CrmFunnelStatus } from "@/types/comercial";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAcoesDoLead } from "@/hooks/useWhatsappLead";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -185,6 +187,22 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
   const [enviando, setEnviando] = useState(false);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [clienteAberto, setClienteAberto] = useState(false);
+  const [pedidoAgendar, setPedidoAgendar] = useState(0);
+  const acoesLead = useAcoesDoLead();
+  const etapaAtual = conversa.lead?.status_funil;
+
+  /** Etapa do CRM direto no topo da conversa. "Agendado" pede data e hora: abre o agendamento no painel. */
+  const mudarEtapa = async (etapa: CrmFunnelStatus) => {
+    if (!conversa.lead_id || etapa === etapaAtual) return;
+    if (etapa === "agendado") {
+      setClienteAberto(true);
+      setPedidoAgendar((n) => n + 1);
+      return;
+    }
+    if (await acoesLead.moverEtapa(conversa.lead_id, etapa)) {
+      toast.success(`Movida para ${CRM_KANBAN_COLUMNS.find((c) => c.id === etapa)?.title}`);
+    }
+  };
   const [catalogoAberto, setCatalogoAberto] = useState(false);
   const [gravando, setGravando] = useState(false);
   const seletor = useRef<HTMLInputElement>(null);
@@ -257,6 +275,16 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
             <p className="font-medium truncate">{nomeDaConversa(conversa)}</p>
           </div>
         </button>
+        {conversa.lead_id && etapaAtual && (
+          <Select value={etapaAtual} onValueChange={(v) => void mudarEtapa(v as CrmFunnelStatus)}>
+            <SelectTrigger className="h-9 w-auto min-w-[10rem] max-w-[14rem] bg-white" aria-label="Etapa no CRM">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CRM_KANBAN_COLUMNS.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
         <Button variant={clienteAberto ? "secondary" : "outline"} size="sm" onClick={() => setClienteAberto((v) => !v)} aria-pressed={clienteAberto}>
           <UserRound className="mr-1.5 h-4 w-4" /> Cliente
         </Button>
@@ -379,7 +407,7 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
             </Button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <ClientePanel leadId={conversa.lead_id} conversaId={conversa.id} nomeContato={conversa.nome} telefone={conversa.telefone} fotoPath={conversa.foto_path} onSugerirTexto={sugerirTexto} />
+            <ClientePanel leadId={conversa.lead_id} conversaId={conversa.id} nomeContato={conversa.nome} telefone={conversa.telefone} fotoPath={conversa.foto_path} onSugerirTexto={sugerirTexto} pedidoAgendar={pedidoAgendar} />
           </div>
         </aside>
       )}

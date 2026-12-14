@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { AlertCircle, ArrowLeft, Bot, Check, Clock, FileText, Link2Off, Shirt, Loader2, MessageCircle, Paperclip, Search, Send, UserRound, Wifi, WifiOff, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, Ban, Bot, Check, Clock, FileText, Link2Off, Shirt, Loader2, MessageCircle, Paperclip, Search, Send, UserRound, Wifi, WifiOff, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CRM_KANBAN_COLUMNS } from "@/types/comercial";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ import { MidiaMensagem } from "./MidiaMensagem";
 import { FotoContato } from "./FotoContato";
 import { EmojiPicker } from "./EmojiPicker";
 import { GravadorAudio } from "./GravadorAudio";
+import { MenuMensagem } from "./MenuMensagem";
 import { CatalogoDialog } from "./CatalogoDialog";
 import { ClientePanel } from "./ClientePanel";
 import { ConectarWhatsappDialog } from "./ConectarWhatsappDialog";
@@ -272,10 +273,19 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
             <div key={m.id}>
               {novoDia && <p className="my-2 text-center"><span className="rounded-md bg-white px-2.5 py-1 text-[11px] text-[#54656F] shadow-sm">{dia}</span></p>}
               <div className={`flex ${minha ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] rounded-lg px-3 py-1.5 text-sm whitespace-pre-wrap break-words shadow-sm ${minha ? "bg-[#D9FDD3]" : "bg-white"} text-[#111B21]`}>
+                <div className={`group relative max-w-[80%] rounded-lg py-1.5 pl-3 pr-7 text-sm whitespace-pre-wrap break-words shadow-sm ${minha ? "bg-[#D9FDD3]" : "bg-white"} text-[#111B21]`}>
+                  {m.apagar_status !== "pendente" && <MenuMensagem m={m} onApagar={acoes.apagar} />}
                   {m.do_robo && <span className="mb-0.5 flex items-center gap-1 text-[11px] font-medium text-[#008069]"><Bot className="h-3 w-3" /> Robô</span>}
-                  {m.tipo === "midia" && <MidiaMensagem m={m} />}
-                  {m.texto && <span className={m.tipo === "midia" ? "block mt-1" : undefined}>{m.texto}</span>}
+                  {m.apagada_em ? (
+                    <span className="flex items-center gap-1.5 italic text-[#667781]">
+                      <Ban className="h-3.5 w-3.5" /> {m.apagada_por === "loja" ? "Você apagou esta mensagem" : "O cliente apagou esta mensagem"}
+                    </span>
+                  ) : (
+                    <>
+                      {m.tipo === "midia" && <MidiaMensagem m={m} />}
+                      {m.texto && <span className={m.tipo === "midia" ? "block mt-1" : undefined}>{m.texto}</span>}
+                    </>
+                  )}
                   <span className="ml-2 inline-flex items-center gap-1 text-[10px] text-muted-foreground align-bottom">
                     {new Date(m.enviada_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                     {minha && (envio?.tipo === "enviando" ? <Clock className="h-3 w-3" aria-label="Enviando" />
@@ -286,6 +296,12 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
               </div>
               {minha && (envio?.tipo === "falhou" || envio?.tipo === "demora") && (
                 <p className="mt-0.5 text-right text-[11px] text-destructive">{envio.texto}</p>
+              )}
+              {m.apagar_status === "pendente" && (
+                <p className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Apagando para todos…</p>
+              )}
+              {m.apagar_erro && !m.apagada_em && (
+                <p className="mt-0.5 text-right text-[11px] text-destructive">Não foi possível apagar: {m.apagar_erro}</p>
               )}
             </div>
           );

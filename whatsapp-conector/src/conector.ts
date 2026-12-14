@@ -66,6 +66,7 @@ export function paraServidor(e: Entrada): MensagemParaServidor {
     tipo: e.tipo,
     texto: e.texto,
     enviada_em: new Date(e.quandoMs).toISOString(),
+    ...(e.alvo ? { alvo: e.alvo } : {}),
     ...(e.historico ? { historico: true } : {}),
     ...(e.tipo === "midia" && e.midia ? { midia: { ...e.midia, path: null } } : {}),
   };
@@ -327,6 +328,12 @@ export class Conector {
       const jid = await this.d.canal.resolverJid(tel);
       if (!jid) {
         await this.d.api.saidaResultado({ id: item.id, ok: false, erro: "este número não tem WhatsApp" });
+        return true;
+      }
+      if (item.apagar) {
+        await this.d.canal.apagarParaTodos(jid, item.apagar);
+        await this.d.api.saidaResultado({ id: item.id, ok: true });
+        log(`mensagem apagada para todos em ${mascarar(tel)}`);
         return true;
       }
       await this.esperarRitmo();

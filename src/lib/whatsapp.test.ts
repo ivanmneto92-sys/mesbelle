@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  conexaoViva, duracaoLegivel, formatoDeGravacao, formatarCodigo, formatarTelefone, horaCurta, nomeDaConversa, nomeSeguroDeArquivo, tamanhoLegivel, validarArquivo,
+  conexaoViva, duracaoLegivel, podeApagarParaTodos, formatoDeGravacao, formatarCodigo, formatarTelefone, horaCurta, nomeDaConversa, nomeSeguroDeArquivo, tamanhoLegivel, validarArquivo,
   estadoDoEnvio, type ConexaoWhatsapp,
 } from "./whatsapp";
 
@@ -109,5 +109,20 @@ describe("gravação de áudio", () => {
     expect(duracaoLegivel(0)).toBe("0:00");
     expect(duracaoLegivel(7.9)).toBe("0:07");
     expect(duracaoLegivel(92)).toBe("1:32");
+  });
+});
+
+describe("apagar para todos", () => {
+  const agora = new Date("2026-12-14T12:00:00Z").getTime();
+  const base = { autor: "loja" as const, status_envio: null, apagada_em: null, apagar_status: null, enviada_em: "2026-12-14T11:00:00Z" };
+  it("mensagem da loja entregue, dentro de 48 h", () => {
+    expect(podeApagarParaTodos(base, agora)).toBe(true);
+  });
+  it("não: do cliente, ainda enviando, já apagada, apagando ou depois de 48 h", () => {
+    expect(podeApagarParaTodos({ ...base, autor: "cliente" }, agora)).toBe(false);
+    expect(podeApagarParaTodos({ ...base, status_envio: "enviando" }, agora)).toBe(false);
+    expect(podeApagarParaTodos({ ...base, apagada_em: "2026-12-14T11:30:00Z" }, agora)).toBe(false);
+    expect(podeApagarParaTodos({ ...base, apagar_status: "pendente" }, agora)).toBe(false);
+    expect(podeApagarParaTodos({ ...base, enviada_em: "2026-12-12T11:59:00Z" }, agora)).toBe(false);
   });
 });

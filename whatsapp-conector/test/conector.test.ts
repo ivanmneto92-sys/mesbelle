@@ -13,6 +13,7 @@ function montar(opcoes: { estado?: EstadoConexao; fila?: ItemSaida[]; pausado?: 
     resolverJid: vi.fn(async (t: string) => (t.endsWith("0000") ? null : `${t}@s.whatsapp.net`)),
     enviarTexto: vi.fn(async (jid: string, texto: string) => { enviados.push({ jid, texto }); return `MID${enviados.length}`; }),
     enviarMidia: vi.fn(async (jid, a) => { arquivosEnviados.push({ jid, mime: a.mime, nome: a.nome, legenda: a.legenda, bytes: a.buffer.length }); return `ARQ${arquivosEnviados.length}`; }),
+    apagarParaTodos: vi.fn(async () => {}),
     fotoDoContato: vi.fn(async () => Buffer.from("jpeg")),
     pedirCodigo: vi.fn(async () => "ABCD1234"),
     sair: vi.fn(async () => {}),
@@ -314,5 +315,25 @@ describe("histórico do pareamento", () => {
     expect(Math.max(...vi.mocked(m.api.eventos).mock.calls.map((c) => c[0].length))).toBeLessThanOrEqual(200);
     expect(m.c.pendentes()).toBe(0);
     m.c.parar();
+  });
+});
+
+describe("apagar mensagem", () => {
+  it("pedido do CRM: apaga para todos no WhatsApp e confirma, sem enviar nada", async () => {
+    const m = montar({ fila: [{ id: 9, telefone: "5511988887777", texto: "", apagar: "MIDX" }] });
+    expect(await m.c.processarSaida()).toBe(true);
+    expect(m.canal.apagarParaTodos).toHaveBeenCalledWith("5511988887777@s.whatsapp.net", "MIDX");
+    expect(m.api.saidaResultado).toHaveBeenCalledWith({ id: 9, ok: true });
+    expect(m.enviados).toEqual([]);
+  });
+  it("se o WhatsApp recusar, o CRM recebe a falha", async () => {
+    const m = montar({ fila: [{ id: 9, telefone: "5511988887777", texto: "", apagar: "MIDX" }] });
+    vi.mocked(m.canal.apagarParaTodos).mockRejectedValueOnce(new Error("recusado"));
+    await m.c.processarSaida();
+    expect(m.api.saidaResultado).toHaveBeenCalledWith(expect.objectContaining({ id: 9, ok: false }));
+  });
+  it("aviso de mensagem apagada vai ao servidor com o id apagado", () => {
+    expect(paraServidor({ ...entrada("REV1"), tipo: "apagada", texto: "", alvo: "MID7" }))
+      .toMatchObject({ mid: "REV1", tipo: "apagada", alvo: "MID7", autor: "cliente" });
   });
 });

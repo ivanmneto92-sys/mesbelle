@@ -20,9 +20,11 @@ export interface Entrada {
   telefone: string;
   nome?: string;
   fromMe: boolean;
-  tipo: "texto" | "midia";
+  tipo: "texto" | "midia" | "apagada";
   texto: string;
   quandoMs: number;
+  /** só em tipo "apagada": id da mensagem que foi apagada para todos */
+  alvo?: string;
   /** só em tipo "midia" */
   midia?: MidiaInfo;
   /** baixa o arquivo do WhatsApp (só existe se o arquivo pode ser guardado) */
@@ -40,6 +42,8 @@ export interface CanalWa {
   enviarTexto(jid: string, texto: string): Promise<string | undefined>;
   /** Envia um arquivo (foto, vídeo ou documento) com legenda opcional e devolve o id da mensagem. */
   enviarMidia(jid: string, m: { buffer: Buffer; mime: string; nome: string; legenda: string }): Promise<string | undefined>;
+  /** Apaga para todos uma mensagem que a loja enviou ("Esta mensagem foi apagada" no celular do cliente). */
+  apagarParaTodos(jid: string, mid: string): Promise<void>;
   /** Foto de perfil do contato (JPEG), ou null se não tem, está oculta ou não deu para baixar. */
   fotoDoContato(jid: string): Promise<Buffer | null>;
   /** Código de 8 caracteres para digitar no celular; null se não deu. */
@@ -79,11 +83,19 @@ const MIDIAS: Array<{ chave: string; tipo: TipoMidia; baixavel: boolean }> = [
 
 const PADRAO_MIME: Record<string, string> = { imagem: "image/jpeg", video: "video/mp4", audio: "audio/ogg", figurinha: "image/webp" };
 
-export interface Conteudo { tipo: "texto" | "midia"; texto: string; midia?: MidiaInfo; baixavel?: boolean }
+export interface Conteudo { tipo: "texto" | "midia" | "apagada"; texto: string; midia?: MidiaInfo; baixavel?: boolean; alvo?: string }
+
+/** Tipo REVOKE da protocolMessage: "apagar para todos". */
+const REVOGAR = 0;
 
 export function lerConteudo(message: proto.IMessage | null | undefined): Conteudo | null {
   const c = normalizeMessageContent(message);
   if (!c) return null;
+  const protocolo = c.protocolMessage;
+  if (protocolo) {
+    const alvo = protocolo.key?.id;
+    return protocolo.type === REVOGAR && alvo ? { tipo: "apagada", texto: "", alvo } : null;
+  }
   const texto = c.conversation || c.extendedTextMessage?.text;
   if (texto) return { tipo: "texto", texto };
   for (const { chave, tipo, baixavel } of MIDIAS) {
@@ -342,6 +354,7 @@ export class CanalBaileys implements CanalWa {
       tipo: conteudo.tipo,
       texto: conteudo.texto,
       quandoMs: paraMs(m.messageTimestamp),
+      ...(conteudo.alvo ? { alvo: conteudo.alvo } : {}),
       ...(historico ? { historico: true } : {}),
       ...(midia ? { midia } : {}),
       ...(podeBaixar ? {
@@ -426,6 +439,11 @@ export class CanalBaileys implements CanalWa {
       if (this.enviadas.size > 500) this.enviadas.delete(this.enviadas.keys().next().value as string);
     }
     return r?.key.id ?? undefined;
+  }
+
+  async apagarParaTodos(jid: string, mid: string): Promise<void> {
+    const sock = await this.aguardarConexao();
+    await sock.sendMessage(jid, { delete: { remoteJid: jid, fromMe: true, id: mid } });
   }
 
   async fotoDoContato(jid: string): Promise<Buffer | null> {

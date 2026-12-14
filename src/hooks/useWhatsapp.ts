@@ -76,8 +76,9 @@ export function useWhatsappMensagens(conversaId: string | null, sinal: string | 
     queryKey: ["whatsapp", "mensagens", conversaId, sinal],
     queryFn: async (): Promise<MensagemWhatsapp[]> => {
       const { data, error } = await wdb.from("whatsapp_mensagens")
-        .select("id, conversa_id, autor, tipo, texto, enviada_em, midia_tipo, midia_path, midia_nome, midia_mime, midia_tamanho, status_envio, erro_envio, do_robo")
+        .select("id, conversa_id, autor, tipo, texto, enviada_em, midia_tipo, midia_path, midia_nome, midia_mime, midia_tamanho, status_envio, erro_envio, do_robo, apagada_em, apagada_por, apagar_status, apagar_erro")
         .eq("conversa_id", conversaId!)
+        .is("oculta_em", null)
         .order("enviada_em", { ascending: false })
         .limit(300);
       if (error) throw error;
@@ -131,6 +132,11 @@ export function useWhatsappAcoes() {
         _conversa_id: conversaId, _texto: legenda, _midia_path: path,
         _midia_nome: arquivo.name.slice(0, 150), _midia_mime: v.mime, _midia_tamanho: arquivo.size,
       });
+      await atualizar();
+    },
+    /** paraTodos: apaga no WhatsApp (o cliente vê "mensagem apagada"); senão, some só do CRM. */
+    apagar: async (mensagemId: number, paraTodos: boolean) => {
+      await rpc("whatsapp_apagar", { _mensagem_id: mensagemId, _para_todos: paraTodos });
       await atualizar();
     },
     marcarLida: async (conversaId: string) => {

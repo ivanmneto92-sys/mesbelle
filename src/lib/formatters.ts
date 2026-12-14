@@ -1,9 +1,11 @@
 // Facilita o preenchimento pra quem digita sem se preocupar com maiúscula/
 // minúscula (ex: sempre em minúsculo) — corrige em tempo real pra primeira
 // letra maiúscula e o resto minúsculo, sem precisar lembrar de ajustar.
+/** Deixa a primeira letra maiúscula e não mexe no resto: antes o resto ia para
+ * minúsculas e não dava para digitar sobrenome com maiúscula ("Ana Souza"). */
 export function capitalizarPrimeiraLetra(texto: string): string {
   if (!texto) return texto;
-  return texto.charAt(0).toUpperCase() + texto.slice(1).toLowerCase();
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 export function formatBRL(v: number): string {

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserPlus, Users, Filter, CalendarCheck, ContactRound, CopyCheck } from "lucide-react";
 import { useLeads } from "@/hooks/useLeads";
+import { useAuth } from "@/contexts/AuthContext";
 import { useDateRange } from "@/hooks/useDateRange";
 import { DateRangePicker } from "@/components/common/DateRangePicker";
 import { Lead, CrmFunnelStatus } from "@/types/comercial";
@@ -20,7 +21,7 @@ const CRM = () => {
   // O Kanban precisa de todos os leads — o filtro de data não é passado ao hook,
   // só é aplicado localmente nas abas Base de Clientes e Agenda de Provas.
   const {
-    leads, addLead, updateLeadStatus, updateLead,
+    leads, addLead, updateLeadStatus, updateLead, excluirLead,
     updateMedidas, getMedidas, enviarParaComercial,
   } = useLeads();
   const { range, setRange } = useDateRange();
@@ -39,6 +40,8 @@ const CRM = () => {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
 
   // Atalho "Novo lead" do Cmd+K (/crm?new=lead) abre o modal direto ao chegar.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -132,6 +135,7 @@ const CRM = () => {
         onUpdateLead={updateLead}
         onUpdateMedidas={updateMedidas}
         onAbrirLead={(id) => setSelectedLeadId(id)}
+        onExcluirLead={isAdmin ? excluirLead : undefined}
         onConversar={(leadId) => {
           setDetailOpen(false);
           navigate(`/conversas?lead=${leadId}`);

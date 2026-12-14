@@ -83,6 +83,22 @@ export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPa
     toast.success("Agendado! A mensagem de confirmação está pronta no campo de texto: revise e envie.");
   };
 
+  // O agendamento abre aqui mesmo, na coluna lateral (sem pop-up), para dar
+  // para copiar dados da conversa enquanto preenche.
+  if (agendar) {
+    return (
+      <NovoAgendamentoDialog
+        aberto
+        embutido
+        onFechar={() => setAgendar(null)}
+        dataHoraInicial={agendar.inicial}
+        tipoInicial={agendar.tipo}
+        leadInicial={{ id: lead.id, nome: lead.nome, telefone: lead.telefone || telefone, email: lead.email }}
+        onSalvo={(d, t) => void aoAgendar(d, t)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-5 p-4">
       <div className="flex items-center gap-3">
@@ -128,16 +144,6 @@ export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPa
         </Button>
       </div>
 
-      {agendar && (
-        <NovoAgendamentoDialog
-          aberto
-          onFechar={() => setAgendar(null)}
-          dataHoraInicial={agendar.inicial}
-          tipoInicial={agendar.tipo}
-          leadInicial={{ id: lead.id, nome: lead.nome, telefone: lead.telefone || telefone, email: lead.email }}
-          onSalvo={(d, t) => void aoAgendar(d, t)}
-        />
-      )}
     </div>
   );
 }

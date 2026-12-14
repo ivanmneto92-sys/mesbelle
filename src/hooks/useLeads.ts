@@ -279,6 +279,30 @@ export function useLeads(range?: DateRange) {
     return true;
   }, [leads]);
 
+  // Só admin consegue (RLS "CRM delete admins only"). Cliente com venda fechada
+  // ou contrato assinado não sai por aqui: apagar o cadastro apagaria junto o
+  // negócio e o contrato (ON DELETE CASCADE).
+  const excluirLead = useCallback(async (leadId: string): Promise<boolean> => {
+    const temVenda =
+      negocios.some((n) => n.clienteId === leadId && n.statusNegociacao === "aprovado") ||
+      contratos.some((c) => c.leadId === leadId && c.statusAssinatura === "assinado");
+    if (temVenda) {
+      toast.error("Esta cliente tem venda fechada ou contrato assinado e não pode ser excluída.");
+      return false;
+    }
+    const { data, error } = await supabase.from("leads").delete().eq("id", leadId).select("id");
+    if (error || !data || data.length === 0) {
+      toast.error("Não foi possível excluir a cliente" + (error ? ": " + error.message : " (só administradores podem excluir)."));
+      return false;
+    }
+    setLeads((prev) => prev.filter((l) => l.id !== leadId));
+    setMedidas((prev) => prev.filter((m) => m.leadId !== leadId));
+    setNegocios((prev) => prev.filter((n) => n.clienteId !== leadId));
+    setContratos((prev) => prev.filter((c) => c.leadId !== leadId));
+    toast.success("Cliente excluída.");
+    return true;
+  }, [negocios, contratos]);
+
   const updateMedidas = useCallback(async (leadId: string, data: Omit<MedidasCliente, "leadId">) => {
     const anterior = medidas.find((m) => m.leadId === leadId);
     const payload = {
@@ -596,7 +620,7 @@ export function useLeads(range?: DateRange) {
   }, [contratos]);
 
   return {
-    leads, addLead, updateLeadStatus, updateLead,
+    leads, addLead, updateLeadStatus, updateLead, excluirLead,
     medidas, updateMedidas, getMedidas,
     contratos, addContrato, addContratoFromNegocio, gerarContratoDireto, updateContratoStatus, excluirContrato, assinarContrato, gerarLinkAssinatura,
     negocios, enviarParaComercial, updateNegocio, aprovarFechamento, cancelarPreVenda, aprovarSemAssinatura,

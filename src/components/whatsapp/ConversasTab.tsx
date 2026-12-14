@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, ArrowLeft, Ban, Bot, Check, Clock, FileText, Link2Off, Shirt, Loader2, MessageCircle, Paperclip, Search, Send, UserRound, Wifi, WifiOff, X } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CRM_KANBAN_COLUMNS } from "@/types/comercial";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
@@ -151,7 +150,7 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
           </ul>
         </aside>
 
-        <section className={`min-h-0 ${atual ? "flex" : "hidden md:flex"}`}>
+        <section className={`relative min-h-0 ${atual ? "flex" : "hidden md:flex"}`}>
           {atual ? (
             <Conversa
               key={atual.id}
@@ -222,7 +221,8 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
   /** Texto pronto vindo do painel do cliente (ex.: confirmação de horário): vai para o campo, sem enviar. */
   const sugerirTexto = (sugestao: string) => {
     setTexto((atual) => (atual.trim() ? `${atual.trimEnd()}\n${sugestao}` : sugestao).slice(0, 1000));
-    setClienteAberto(false);
+    // No celular o painel cobre a conversa: fecha para a mensagem aparecer. No computador ele fica aberto ao lado.
+    if (!window.matchMedia("(min-width: 1280px)").matches) setClienteAberto(false);
   };
 
   const enviar = async () => {
@@ -248,16 +248,16 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
   let diaAnterior = "";
   return (
     <>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className={`min-h-0 min-w-0 flex-1 flex-col ${clienteAberto ? "hidden sm:flex" : "flex"}`}>
       <header className="flex items-center gap-2 border-b border-[#E9EDEF] bg-[#F0F2F5] px-3 py-2">
         <Button variant="ghost" size="icon" className="md:hidden" onClick={onVoltar}><ArrowLeft className="h-4 w-4" /></Button>
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left text-[#111B21] hover:bg-muted/60" onClick={() => setClienteAberto(true)} aria-label="Abrir dados do cliente e agendar">
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left text-[#111B21] hover:bg-muted/60" onClick={() => setClienteAberto((v) => !v)} aria-label="Abrir dados do cliente e agendar">
           <FotoContato path={conversa.foto_path} nome={nomeDaConversa(conversa)} className="h-10 w-10" />
           <div className="min-w-0 flex-1">
             <p className="font-medium truncate">{nomeDaConversa(conversa)}</p>
           </div>
         </button>
-        <Button variant="outline" size="sm" onClick={() => setClienteAberto(true)}>
+        <Button variant={clienteAberto ? "secondary" : "outline"} size="sm" onClick={() => setClienteAberto((v) => !v)} aria-pressed={clienteAberto}>
           <UserRound className="mr-1.5 h-4 w-4" /> Cliente
         </Button>
       </header>
@@ -366,12 +366,23 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
 
       <CatalogoDialog open={catalogoAberto} onClose={() => setCatalogoAberto(false)}
         onEnviar={(foto, legenda) => acoes.enviarArquivo(conversa.id, foto, legenda)} />
-      <Sheet open={clienteAberto} onOpenChange={setClienteAberto}>
-        <SheetContent className="w-[22rem] max-w-full overflow-y-auto p-0">
-          <SheetHeader className="border-b p-4"><SheetTitle>Cliente</SheetTitle></SheetHeader>
-          <ClientePanel leadId={conversa.lead_id} conversaId={conversa.id} nomeContato={conversa.nome} telefone={conversa.telefone} fotoPath={conversa.foto_path} onSugerirTexto={sugerirTexto} />
-        </SheetContent>
-      </Sheet>
+      {/* Painel do cliente fixo à direita (não é pop-up): a conversa continua
+          visível e dá para selecionar e copiar o texto dela enquanto preenche.
+          Em telas largas ocupa uma coluna; nas menores fica por cima da lateral
+          direita, mas sem escurecer nem bloquear a conversa. */}
+      {clienteAberto && (
+        <aside className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l bg-background shadow-xl sm:w-[24rem] xl:static xl:z-auto xl:shadow-none">
+          <div className="flex items-center justify-between border-b px-4 py-3">
+            <h2 className="text-base font-semibold">Cliente</h2>
+            <Button variant="ghost" size="icon" onClick={() => setClienteAberto(false)} aria-label="Fechar painel do cliente">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <ClientePanel leadId={conversa.lead_id} conversaId={conversa.id} nomeContato={conversa.nome} telefone={conversa.telefone} fotoPath={conversa.foto_path} onSugerirTexto={sugerirTexto} />
+          </div>
+        </aside>
+      )}
     </>
   );
 }

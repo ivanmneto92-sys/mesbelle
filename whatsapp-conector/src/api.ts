@@ -6,9 +6,11 @@ export interface MensagemParaServidor {
   telefone: string;
   nome?: string;
   autor: "cliente" | "loja";
-  tipo: "texto" | "midia";
+  tipo: "texto" | "midia" | "apagada";
   texto: string;
   enviada_em: string;
+  /** só em tipo "apagada": id da mensagem apagada */
+  alvo?: string;
   /** veio do histórico do pareamento: não conta como "não lida" */
   historico?: boolean;
   /** só em tipo "midia"; path = onde o arquivo foi guardado no bucket (null = sem arquivo) */
@@ -33,6 +35,8 @@ export interface ItemSaida {
   texto: string;
   /** arquivo a enviar (URL temporária de download); o texto vira legenda */
   midia?: { url: string; nome: string; mime: string; tamanho: number } | null;
+  /** pedido de "apagar para todos": id da mensagem da loja (sem texto nem arquivo) */
+  apagar?: string;
 }
 
 export interface ApiSync {

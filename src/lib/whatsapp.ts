@@ -57,6 +57,23 @@ export interface MensagemWhatsapp {
   enviada_por?: string | null;
   /** resposta automática do Robô de Atendimento */
   do_robo?: boolean;
+  /** apagada no WhatsApp ("apagar para todos"): o conteúdo não aparece */
+  apagada_em?: string | null;
+  apagada_por?: "loja" | "cliente" | null;
+  /** "pendente" = o CRM pediu para apagar e o conector ainda não confirmou */
+  apagar_status?: "pendente" | null;
+  apagar_erro?: string | null;
+}
+
+/** O WhatsApp só deixa apagar para todos até ~2 dias depois; o CRM usa 48 h (a mesma regra vale no banco). */
+export const PRAZO_APAGAR_MS = 48 * 60 * 60_000;
+
+/** "Apagar para todos" só para mensagem da loja já entregue, não apagada e dentro do prazo. */
+export function podeApagarParaTodos(
+  m: Pick<MensagemWhatsapp, "autor" | "status_envio" | "apagada_em" | "apagar_status" | "enviada_em">, agora = Date.now(),
+): boolean {
+  return m.autor === "loja" && !m.status_envio && !m.apagada_em && m.apagar_status !== "pendente"
+    && agora - new Date(m.enviada_em).getTime() < PRAZO_APAGAR_MS;
 }
 
 export const BUCKET_MIDIA = "whatsapp-midia";

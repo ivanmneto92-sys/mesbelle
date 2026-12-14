@@ -15,6 +15,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //   saida            { espera_ms? } reserva o próximo envio da fila (com URL temporária do arquivo, se houver);
 //                    espera até espera_ms (máx. 25 s) por um item novo: o envio sai na hora e quase não gasta chamadas
 //   saida_resultado  { id, ok, mid?, erro? }
+//   (um item da saída pode ser um pedido de apagar: { apagar: mid } em vez de texto/arquivo;
+//    em eventos, tipo "apagada" + alvo = aviso de que uma mensagem foi apagada no WhatsApp)
 
 const SEGREDO = Deno.env.get("WHATSAPP_SYNC_SECRET");
 const BUCKET = "whatsapp-midia";
@@ -53,11 +55,13 @@ interface MensagemEntrada {
   telefone: string;
   nome?: string;
   autor: "cliente" | "loja";
-  tipo: "texto" | "midia";
+  tipo: "texto" | "midia" | "apagada";
   texto: string;
   enviada_em: string;
   historico?: boolean;
   midia?: MidiaEntrada;
+  /** só em tipo "apagada": id da mensagem que foi apagada */
+  alvo?: string;
 }
 
 const textoOk = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, max) : "";
@@ -87,6 +91,13 @@ function validarMensagem(m: unknown): MensagemEntrada | null {
   if (x.autor !== "cliente" && x.autor !== "loja") return null;
   const quando = new Date(String(x.enviada_em));
   if (Number.isNaN(quando.getTime())) return null;
+  if (x.tipo === "apagada") {
+    if (typeof x.alvo !== "string" || !x.alvo || x.alvo.length > 128) return null;
+    return {
+      mid: x.mid, telefone: x.telefone.replace(/\D/g, ""), autor: x.autor, tipo: "apagada", texto: "",
+      enviada_em: quando.toISOString(), alvo: x.alvo, ...(x.historico === true ? { historico: true } : {}),
+    };
+  }
   const midia = x.tipo === "midia" ? validarMidia(x.midia) : undefined;
   return {
     mid: x.mid,
@@ -112,6 +123,18 @@ function resumoDaMensagem(tipo: "texto" | "midia", texto: string, midia?: { tipo
 }
 
 type Supa = ReturnType<typeof createClient>;
+
+/** Marca a mensagem como apagada e, se era a última da conversa, troca o resumo da lista. */
+async function marcarApagada(supabase: Supa, conversaId: string, mid: string, por: "loja" | "cliente", quando: string) {
+  const { data: alvo } = await supabase.from("whatsapp_mensagens")
+    .update({ apagada_em: quando, apagada_por: por, apagar_status: null, apagar_erro: null })
+    .eq("conversa_id", conversaId).eq("mid", mid).is("apagada_em", null).select("enviada_em");
+  if (!alvo?.length) return;
+  const { data: conversa } = await supabase.from("whatsapp_conversas").select("ultima_msg_em").eq("id", conversaId).single();
+  if (conversa?.ultima_msg_em && new Date(alvo[0].enviada_em as string).getTime() >= new Date(conversa.ultima_msg_em as string).getTime()) {
+    await supabase.from("whatsapp_conversas").update({ ultima_msg_resumo: "🚫 Mensagem apagada" }).eq("id", conversaId);
+  }
+}
 
 async function chavesLiberadas(supabase: Supa): Promise<string[]> {
   const { data } = await supabase.from("whatsapp_liberados").select("chave").limit(1000);
@@ -272,10 +295,16 @@ Deno.serve(async (req) => {
         // Segunda barreira: mesmo que um conector antigo mande, número fora da lista não é gravado.
         const permitidas = cfg?.modo_gravacao === "todos" ? null : new Set(await chavesLiberadas(supabase));
 
-        const lote = (Array.isArray(corpo.mensagens) ? corpo.mensagens : []).slice(0, 200)
+        const validas = (Array.isArray(corpo.mensagens) ? corpo.mensagens : []).slice(0, 200)
           .map(validarMensagem).filter((m): m is MensagemEntrada => !!m)
           .filter((m) => !permitidas || permitidas.has(chaveTelefone(m.telefone)!))
           .sort((a, b) => a.enviada_em.localeCompare(b.enviada_em));
+        // Avisos de "mensagem apagada": só marcam a mensagem que já está no CRM (não criam conversa nem mensagem).
+        for (const m of validas.filter((v) => v.tipo === "apagada")) {
+          const { data: conv } = await supabase.from("whatsapp_conversas").select("id").eq("chave", chaveTelefone(m.telefone)!).maybeSingle();
+          if (conv) await marcarApagada(supabase, conv.id as string, m.alvo!, m.autor, m.enviada_em);
+        }
+        const lote = validas.filter((v) => v.tipo !== "apagada");
         let gravadas = 0;
 
         // Lote em poucas idas ao banco: acha/cria cada conversa uma vez, grava as mensagens dela de uma vez
@@ -332,7 +361,7 @@ Deno.serve(async (req) => {
           await supabase.from("whatsapp_conversas").update({
             ...(maisNova ? {
               ultima_msg_em: ultima.enviada_em,
-              ultima_msg_resumo: resumoDaMensagem(ultima.tipo, ultima.texto, ultima.midia),
+              ultima_msg_resumo: resumoDaMensagem(ultima.tipo === "midia" ? "midia" : "texto", ultima.texto, ultima.midia),
               ultimo_autor: ultima.autor,
             } : {}),
             ...(mexeuNaoLidas ? { nao_lidas: naoLidas } : {}),
@@ -350,6 +379,9 @@ Deno.serve(async (req) => {
           if (!cfg?.pausado) {
             const { data } = await supabase.rpc("whatsapp_saida_reservar");
             const item = Array.isArray(data) ? data[0] : data;
+            if (item?.apagar_mid) {
+              return json({ item: { id: item.id, telefone: item.telefone, texto: "", apagar: item.apagar_mid } });
+            }
             if (item) {
               let midia: { url: string; nome: string; mime: string; tamanho: number } | null = null;
               if (item.midia_path) {
@@ -378,6 +410,20 @@ Deno.serve(async (req) => {
         const agora = new Date().toISOString();
         // Linha provisória criada por whatsapp_enviar (aparece na conversa como "enviando…").
         const provisoria = `crm-${id}`;
+
+        // Pedido de apagar para todos: marca a mensagem (ok) ou devolve o erro ao balão (falha).
+        if (saida.apagar_mid) {
+          if (corpo.ok === true) {
+            await supabase.from("whatsapp_saida").update({ status: "enviada", enviada_em: agora }).eq("id", id);
+            await marcarApagada(supabase, saida.conversa_id as string, saida.apagar_mid as string, "loja", agora);
+          } else {
+            const erro = textoOk(corpo.erro, 200) || "não foi possível apagar";
+            await supabase.from("whatsapp_saida").update({ status: "falhou", erro }).eq("id", id);
+            await supabase.from("whatsapp_mensagens").update({ apagar_status: null, apagar_erro: erro })
+              .eq("conversa_id", saida.conversa_id).eq("mid", saida.apagar_mid);
+          }
+          return json({ ok: true });
+        }
 
         if (corpo.ok === true) {
           const mid = textoOk(corpo.mid, 128);

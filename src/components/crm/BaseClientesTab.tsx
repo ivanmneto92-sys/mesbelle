@@ -1,3 +1,4 @@
+import { tituloEtapa } from "@/types/comercial";
 import { useState } from "react";
 import { Lead, MedidasCliente } from "@/types/comercial";
 import { Input } from "@/components/ui/input";
@@ -85,7 +86,7 @@ export function BaseClientesTab({ leads, onClienteClick, getMedidas, onExcluirLe
                 </TableCell>
                 <TableCell>
                   <Badge variant={lead.enviadoComercial ? "default" : "secondary"} className="text-xs">
-                    {lead.enviadoComercial ? "No Comercial" : lead.statusFunil.replace("_", " ")}
+                    {lead.enviadoComercial ? "No Comercial" : tituloEtapa(lead.statusFunil)}
                   </Badge>
                 </TableCell>
                 {onExcluirLead && (

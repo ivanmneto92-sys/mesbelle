@@ -64,7 +64,7 @@ const monthStart = () => {
 // Lead convertido = já alugou: status "compareceu_alugou" (o único status de
 // fechamento que existe no funil) ou marcado como enviado ao comercial.
 const foiConvertido = (l: { status_funil: string; enviado_comercial: boolean }) =>
-  l.status_funil === "compareceu_alugou" || l.enviado_comercial === true;
+  l.status_funil === "compareceu_alugou" || l.status_funil === "contrato_assinado" || l.enviado_comercial === true;
 
 export function useDashboard(range: DateRange) {
   const [kpis, setKpis] = useState<DashboardKpi>(emptyKpi);

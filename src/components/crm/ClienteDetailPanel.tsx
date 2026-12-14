@@ -93,7 +93,7 @@ export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead,
     const ok = await onUpdateLead(lead.id, {
       provaData,
       provaHora: provaHora || undefined,
-      statusFunil: "prova_agendada",
+      statusFunil: "agendado",
     });
     if (ok === false) return;
     toast.success("Prova agendada");

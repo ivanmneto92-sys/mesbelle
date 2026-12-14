@@ -144,7 +144,7 @@ async function chavesLiberadas(supabase: Supa): Promise<string[]> {
 /** Acha ou cria a conversa (e o lead) de uma mensagem. */
 async function garantirConversa(
   supabase: Supa,
-  m: { telefone: string; nome?: string; autor: "cliente" | "loja" },
+  m: { telefone: string; nome?: string; autor: "cliente" | "loja"; historico?: boolean },
 ): Promise<string | null> {
   const chave = chaveTelefone(m.telefone)!;
   const { data: existente } = await supabase.from("whatsapp_conversas")
@@ -156,8 +156,24 @@ async function garantirConversa(
     const { data: achado } = await supabase.rpc("whatsapp_achar_lead", { _telefone: m.telefone });
     leadId = (achado as string | null) ?? null;
   }
-  // Número novo escrevendo para a loja: a conversa aparece no CRM SEM lead; o atendente cria o lead dali
-  // (botão "Criar lead" no painel do cliente), já com nome e telefone preenchidos.
+  // Número novo escrevendo para a loja (mensagem nova, não histórico do pareamento): vira lead em
+  // "Novo Lead" no CRM. Se a loja é quem puxou conversa, segue sem lead (o atendente cria pelo painel).
+  if (!leadId && m.autor === "cliente" && !m.historico) {
+    const { data: novo, error } = await supabase.from("leads").insert({
+      nome: m.nome?.trim() || `WhatsApp ${m.telefone}`,
+      telefone: m.telefone,
+      status_funil: "novo_lead",
+      notas_internas: "Origem: WhatsApp (entrou sozinho pela primeira mensagem)",
+    }).select("id").single();
+    if (novo) {
+      leadId = novo.id as string;
+    } else {
+      // Telefone único: outro lote pode ter criado o mesmo lead agora há pouco.
+      console.error("[whatsapp-sync] lead automático:", error?.message);
+      const { data: achado } = await supabase.rpc("whatsapp_achar_lead", { _telefone: m.telefone });
+      leadId = (achado as string | null) ?? null;
+    }
+  }
 
   if (!conversaId) {
     const { data: criada, error } = await supabase.from("whatsapp_conversas").upsert(
@@ -313,7 +329,11 @@ Deno.serve(async (req) => {
         const porConversa = new Map<string, MensagemEntrada[]>();
         for (const m of lote) {
           const chave = chaveTelefone(m.telefone)!;
-          if (!ids.has(chave)) ids.set(chave, await garantirConversa(supabase, m));
+          if (!ids.has(chave)) {
+            // Se no lote há mensagem nova da cliente, é ela que decide se o lead nasce (ver garantirConversa).
+            const daCliente = lote.find((x) => x.autor === "cliente" && !x.historico && chaveTelefone(x.telefone) === chave);
+            ids.set(chave, await garantirConversa(supabase, daCliente ?? m));
+          }
           const id = ids.get(chave);
           if (!id) continue;
           const lista = porConversa.get(id) ?? [];

@@ -74,18 +74,16 @@ export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPa
 
   const mudarEtapa = async (etapa: CrmFunnelStatus) => {
     if (etapa === lead.status_funil) return;
-    // Visita/Prova Agendada precisam de data e hora (igual ao Kanban): abre o agendamento em vez de só trocar.
+    // "Agendado" precisa de data e hora (igual ao CRM): abre o agendamento em vez de só trocar.
     if (etapa === "agendado") { setAgendar({ tipo: "visita", inicial: horarioSugerido() }); return; }
-    if (etapa === "prova_agendada") { setAgendar({ tipo: "prova", inicial: horarioSugerido() }); return; }
     if (await acoes.moverEtapa(lead.id, etapa)) {
       toast.success(`${primeiroNome(lead.nome)} movida para ${CRM_KANBAN_COLUMNS.find((c) => c.id === etapa)?.title}`);
     }
   };
 
   const aoAgendar = async (dataHora: Date, tipo: TipoAgendamento) => {
-    // Visita leva o cliente para "Visita Agendada"; prova, para "Prova Agendada" (com data/hora, como no CRM).
-    if (tipo === "visita") await acoes.marcarAgendado(lead.id, dataHora, "agendado");
-    else if (tipo === "prova") await acoes.marcarAgendado(lead.id, dataHora, "prova_agendada");
+    // Visita e prova levam o cliente para "Agendado" (com data/hora, como no painel do CRM).
+    if (tipo === "visita" || tipo === "prova") await acoes.marcarProvaAgendada(lead.id, dataHora);
     onSugerirTexto(
       `Olá, ${primeiroNome(lead.nome)}! Seu horário está confirmado: ${TIPO_CONFIG[tipo].label.toLowerCase()} em ${quando(dataHora)}. Te esperamos no ateliê Més Belle! 💛`,
     );

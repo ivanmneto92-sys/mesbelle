@@ -1,7 +1,17 @@
-// === CRM Funnel (funil de captação — página /crm) ===
-export type CaptacaoStatus = "novo_lead" | "em_atendimento" | "prova_agendada" | "no_show";
+// === CRM de atendimento (página /crm) ===
+// Um cartão por cliente (leads.status_funil), 12 etapas. As etapas de agenda
+// (agendado → cancelada) ficam sincronizadas com o status do agendamento de
+// visita/prova, e o contrato assinado leva para a última — ver a migration
+// 20261214180000_crm_atendimento_12_etapas.sql.
+export type CaptacaoStatus =
+  | "novo_lead"
+  | "primeiro_contato"
+  | "segundo_contato"
+  | "em_atendimento"
+  | "nao_respondido"
+  | "chamada_finalizada";
 
-// === Funil de Agendamento Comercial (página /comercial/kanban) ===
+// Etapas que também são status do agendamento (tabela agendamentos).
 export type AgendamentoStatus =
   | "agendado"
   | "compareceu_alugou"
@@ -9,9 +19,7 @@ export type AgendamentoStatus =
   | "reagendada"
   | "cancelada";
 
-// CrmFunnelStatus engloba os dois funis, para retrocompatibilidade com leads já
-// gravados no banco em qualquer um dos status.
-export type CrmFunnelStatus = CaptacaoStatus | AgendamentoStatus;
+export type CrmFunnelStatus = CaptacaoStatus | AgendamentoStatus | "contrato_assinado";
 
 export interface CrmKanbanColumn {
   id: CrmFunnelStatus;
@@ -21,13 +29,22 @@ export interface CrmKanbanColumn {
 
 export const CRM_KANBAN_COLUMNS: CrmKanbanColumn[] = [
   { id: "novo_lead", title: "Novo Lead", colorClass: "bg-info/20 text-info border-info/30" },
+  { id: "primeiro_contato", title: "Primeiro Contato", colorClass: "bg-info/20 text-info border-info/30" },
+  { id: "segundo_contato", title: "Segundo Contato", colorClass: "bg-info/20 text-info border-info/30" },
   { id: "em_atendimento", title: "Em Atendimento", colorClass: "bg-accent/20 text-accent-foreground border-accent-foreground/30" },
-  // Status que o agendamento grava no lead (criar_agendamento_com_lead) —
-  // sem esta coluna esses leads (a maioria da base) sumiam do Kanban.
-  { id: "agendado", title: "Visita Agendada", colorClass: "bg-warning/20 text-warning border-warning/30" },
-  { id: "prova_agendada", title: "Prova Agendada", colorClass: "bg-primary/20 text-primary border-primary/30" },
-  { id: "no_show", title: "No-Show", colorClass: "bg-destructive/20 text-destructive border-destructive/30" },
+  { id: "nao_respondido", title: "Não Respondido", colorClass: "bg-muted text-muted-foreground border-border" },
+  { id: "chamada_finalizada", title: "Chamada Finalizada", colorClass: "bg-muted text-muted-foreground border-border" },
+  { id: "agendado", title: "Agendado", colorClass: "bg-warning/20 text-warning border-warning/30" },
+  { id: "compareceu_alugou", title: "Compareceu e Alugou", colorClass: "bg-success/20 text-success border-success/30" },
+  { id: "compareceu_nao_alugou", title: "Compareceu e Não Alugou", colorClass: "bg-warning/20 text-warning border-warning/30" },
+  { id: "reagendada", title: "Reagendamento", colorClass: "bg-primary/20 text-primary border-primary/30" },
+  { id: "cancelada", title: "Cancelada", colorClass: "bg-destructive/20 text-destructive border-destructive/30" },
+  { id: "contrato_assinado", title: "Contrato Assinado", colorClass: "bg-success/20 text-success border-success/30" },
 ];
+
+/** Nome da etapa para exibir (status antigos ou desconhecidos aparecem como vieram). */
+export const tituloEtapa = (status: string | null | undefined) =>
+  CRM_KANBAN_COLUMNS.find((c) => c.id === status)?.title ?? (status ?? "").replace(/_/g, " ");
 
 // === Lead / Cliente ===
 export interface Lead {

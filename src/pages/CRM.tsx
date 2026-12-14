@@ -18,7 +18,7 @@ import { DuplicadosTab } from "@/components/crm/DuplicadosTab";
 import { PageHeader } from "@/components/layout/PageHeader";
 
 const CRM = () => {
-  // O Kanban precisa de todos os leads — o filtro de data não é passado ao hook,
+  // O Kanban (12 etapas) precisa de todos os leads — o filtro de data não é passado ao hook,
   // só é aplicado localmente nas abas Base de Clientes e Agenda de Provas.
   const {
     leads, addLead, updateLeadStatus, updateLead, excluirLead,
@@ -76,12 +76,12 @@ const CRM = () => {
 
   return (
     <>
-    <SEO title="CRM — Més Belle" description="Gestão de leads, clientes e agenda de provas do ateliê Més Belle." path="/crm" />
+    <SEO title="CRM de Atendimento — Més Belle" description="Acompanhamento dos atendimentos do ateliê Més Belle, do primeiro contato ao contrato assinado." path="/crm" />
     <div className="space-y-6">
       <PageHeader
         icon={Users}
-        title="CRM"
-        description="Relacionamento, leads e agenda de provas"
+        title="CRM de Atendimento"
+        description="Do primeiro contato no WhatsApp ao contrato assinado"
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <DateRangePicker value={range} onChange={setRange} />
@@ -94,7 +94,7 @@ const CRM = () => {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="w-full sm:w-auto overflow-x-auto justify-start">
-          <TabsTrigger value="funil"><Filter className="h-4 w-4 mr-1.5" />Funil de Captação</TabsTrigger>
+          <TabsTrigger value="funil"><Filter className="h-4 w-4 mr-1.5" />Atendimentos</TabsTrigger>
           <TabsTrigger value="clientes"><ContactRound className="h-4 w-4 mr-1.5" />Base de Clientes</TabsTrigger>
           <TabsTrigger value="agenda"><CalendarCheck className="h-4 w-4 mr-1.5" />Agenda de Provas</TabsTrigger>
           <TabsTrigger value="duplicados"><CopyCheck className="h-4 w-4 mr-1.5" />Duplicados</TabsTrigger>

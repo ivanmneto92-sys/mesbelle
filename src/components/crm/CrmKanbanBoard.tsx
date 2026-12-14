@@ -2,12 +2,11 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { GripVertical, Phone, Calendar, ArrowRight } from "lucide-react";
-import { Lead, CrmFunnelStatus, CRM_KANBAN_COLUMNS } from "@/types/comercial";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useState } from "react";
+import { GripVertical, Phone, Calendar, ArrowRight, Search } from "lucide-react";
+import { Lead, CrmFunnelStatus, CRM_KANBAN_COLUMNS } from "@/types/comercial";
+import { NovoAgendamentoDialog } from "@/components/agenda/NovoAgendamentoDialog";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 interface CrmKanbanBoardProps {
@@ -17,13 +16,31 @@ interface CrmKanbanBoardProps {
   onEnviarComercial: (leadId: string) => void;
 }
 
-export function CrmKanbanBoard({ leads, onStatusChange, onLeadClick, onEnviarComercial }: CrmKanbanBoardProps) {
-  const [provaDialog, setProvaDialog] = useState<{ open: boolean; leadId: string }>({ open: false, leadId: "" });
-  const [provaData, setProvaData] = useState("");
-  const [provaHora, setProvaHora] = useState("");
+/** Próximo horário cheio a partir de agora (sugestão inicial do agendamento). */
+const proximaHora = () => {
+  const d = new Date();
+  d.setMinutes(0, 0, 0);
+  d.setHours(d.getHours() + 1);
+  return d;
+};
 
-  const getLeadsByStatus = (status: CrmFunnelStatus) =>
-    leads.filter((l) => l.statusFunil === status && !l.enviadoComercial);
+export function CrmKanbanBoard({ leads, onStatusChange, onLeadClick, onEnviarComercial }: CrmKanbanBoardProps) {
+  // "Agendado" de verdade é um horário na Agenda: arrastar para lá abre o agendamento
+  // e o banco move a cliente quando ele é salvo (trg_agendamento_move_lead).
+  const [agendarLead, setAgendarLead] = useState<Lead | null>(null);
+  const [busca, setBusca] = useState("");
+
+  const visiveis = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    if (!termo) return leads;
+    const digitos = termo.replace(/\D/g, "");
+    return leads.filter((l) =>
+      l.nome.toLowerCase().includes(termo) ||
+      (digitos.length >= 3 && (l.telefone ?? "").replace(/\D/g, "").includes(digitos)),
+    );
+  }, [leads, busca]);
+
+  const getLeadsByStatus = (status: CrmFunnelStatus) => visiveis.filter((l) => l.statusFunil === status);
 
   const handleDragEnd = (result: DropResult) => {
     if (!result.destination) return;
@@ -32,22 +49,12 @@ export function CrmKanbanBoard({ leads, onStatusChange, onLeadClick, onEnviarCom
     const lead = leads.find((l) => l.id === leadId);
     if (!lead || lead.statusFunil === newStatus) return;
 
-    if (newStatus === "prova_agendada") {
-      setProvaDialog({ open: true, leadId });
-      setProvaData("");
-      setProvaHora("");
+    if (newStatus === "agendado") {
+      setAgendarLead(lead);
       return;
     }
 
     onStatusChange(leadId, newStatus);
-  };
-
-  const confirmProva = () => {
-    onStatusChange(provaDialog.leadId, "prova_agendada", {
-      provaData: provaData || undefined,
-      provaHora: provaHora || undefined,
-    });
-    setProvaDialog({ open: false, leadId: "" });
   };
 
   const handleEnviar = (e: React.MouseEvent, lead: Lead) => {
@@ -57,20 +64,32 @@ export function CrmKanbanBoard({ leads, onStatusChange, onLeadClick, onEnviarCom
   };
 
   const getBorderColor = (colorClass: string) => {
+    if (colorClass.includes("success")) return "border-l-success";
+    if (colorClass.includes("warning")) return "border-l-warning";
     if (colorClass.includes("info")) return "border-l-info";
     if (colorClass.includes("primary")) return "border-l-primary";
     if (colorClass.includes("destructive")) return "border-l-destructive";
+    if (colorClass.includes("muted")) return "border-l-border";
     return "border-l-accent-foreground";
   };
 
   return (
     <>
+      <div className="relative mb-3 max-w-xs">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar por nome ou telefone"
+          className="pl-8 h-9"
+        />
+      </div>
       <DragDropContext onDragEnd={handleDragEnd}>
         <div className="flex gap-3 overflow-x-auto pb-4 min-h-[60vh]">
           {CRM_KANBAN_COLUMNS.map((col) => {
             const items = getLeadsByStatus(col.id);
             return (
-              <div key={col.id} className="min-w-[260px] w-[260px] shrink-0 flex flex-col">
+              <div key={col.id} className="min-w-[250px] w-[250px] shrink-0 flex flex-col">
                 <div className="flex items-center gap-2 mb-3 px-1">
                   <Badge className={`${col.colorClass} border font-medium text-xs`}>{col.title}</Badge>
                   <span className="text-xs font-medium text-muted-foreground bg-muted rounded-full px-2 py-0.5">
@@ -118,7 +137,9 @@ export function CrmKanbanBoard({ leads, onStatusChange, onLeadClick, onEnviarCom
                                           {item.dataEvento ? new Date(item.dataEvento + "T00:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }) : "—"}
                                         </span>
                                       </div>
-                                      {(col.id === "em_atendimento" || col.id === "prova_agendada") && (
+                                      {item.enviadoComercial ? (
+                                        <Badge className="mt-2 text-[10px] bg-primary/15 text-primary border-0">No Comercial</Badge>
+                                      ) : (
                                         <Button
                                           size="sm"
                                           variant="outline"
@@ -150,25 +171,16 @@ export function CrmKanbanBoard({ leads, onStatusChange, onLeadClick, onEnviarCom
         </div>
       </DragDropContext>
 
-      <Dialog open={provaDialog.open} onOpenChange={(open) => setProvaDialog({ ...provaDialog, open })}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="font-serif">Agendar Prova</DialogTitle>
-            <DialogDescription>Defina a data e horário da prova.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 mt-2">
-            <div>
-              <Label>Data da Prova</Label>
-              <Input type="date" value={provaData} onChange={(e) => setProvaData(e.target.value)} />
-            </div>
-            <div>
-              <Label>Horário</Label>
-              <Input type="time" value={provaHora} onChange={(e) => setProvaHora(e.target.value)} />
-            </div>
-            <Button onClick={confirmProva}>Confirmar Agendamento</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {agendarLead && (
+        <NovoAgendamentoDialog
+          aberto
+          onFechar={() => setAgendarLead(null)}
+          dataHoraInicial={proximaHora()}
+          tipoInicial="visita"
+          leadInicial={{ id: agendarLead.id, nome: agendarLead.nome, telefone: agendarLead.telefone, email: agendarLead.email }}
+          onSalvo={() => toast.success(`${agendarLead.nome} agendada! O cartão vai para "Agendado".`)}
+        />
+      )}
     </>
   );
 }

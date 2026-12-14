@@ -24,14 +24,6 @@ const DIAS = [
 ];
 const MAX_MSG = 1000;
 
-/** Mesma regra do banco (whatsapp_robo_no_expediente), no fuso de São Paulo. */
-function noExpediente(cfg: Pick<ConfigRobo, "expediente_dias" | "expediente_inicio" | "expediente_fim">): boolean {
-  const partes = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })
-    .formatToParts(new Date());
-  const dia = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(partes.find((p) => p.type === "weekday")?.value ?? "") + 1;
-  const hora = `${partes.find((p) => p.type === "hour")?.value}:${partes.find((p) => p.type === "minute")?.value}`;
-  return cfg.expediente_dias.includes(dia) && hora >= cfg.expediente_inicio.slice(0, 5) && hora < cfg.expediente_fim.slice(0, 5);
-}
 const hhmm = (t: string) => t.slice(0, 5);
 
 function Contador({ n, max }: { n: number; max: number }) {
@@ -63,10 +55,6 @@ const RoboAtendimento = () => {
       setCfg({ ...salvo, expediente_inicio: hhmm(salvo.expediente_inicio), expediente_fim: hhmm(salvo.expediente_fim) });
       setTelefonesTexto(salvo.telefones_teste.join(", "));
     }
-  }, [salvo]);
-
-  const contextoSimulacao = useMemo(() => salvo && {
-    noExpediente: noExpediente(salvo), naoEntendi: salvo.nao_entendi, transferencia: salvo.transferencia,
   }, [salvo]);
 
   const menu = useMemo(() => (cfg ? `${cfg.boas_vindas.trim()}\n\n${listaDeOpcoes(cfg.opcoes)}` : ""), [cfg]);
@@ -159,11 +147,7 @@ const RoboAtendimento = () => {
             <TabsTrigger value="config">Configurações e menu simples</TabsTrigger>
           </TabsList>
           <TabsContent value="fluxo" className="mt-4 space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Monte o atendimento ligando blocos e guarde quantos modelos quiser; o robô usa o que estiver marcado como <b>em uso</b>.
-              Quem recebe resposta, expediente e limites ficam na aba <b>Configurações</b> e valem para todos os modelos.
-            </p>
-            {salvo && contextoSimulacao && <RoboFluxos cfg={salvo} contexto={contextoSimulacao} />}
+            {salvo && <RoboFluxos cfg={salvo} />}
           </TabsContent>
           <TabsContent value="config" className="mt-4">
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

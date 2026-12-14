@@ -301,11 +301,23 @@ export const estadoInicial = (etapaCrm = "novo_lead"): EstadoSimulacao => ({ sit
 
 // ── Organizar (layout automático) ────────────────────────────────────────────
 
-export const LARGURA_NO = 240;
-const DISTANCIA_X = 340;
-const ESPACO_Y = 40;
-/** Altura aproximada de um bloco no desenho (cabeçalho + uma linha por saída). */
-export const alturaNo = (no: NoFluxo) => 64 + (saidasDoNo(no).length ? 8 + 24 * saidasDoNo(no).length : 0);
+export const LARGURA_NO = 264;
+const DISTANCIA_X = 360;
+const ESPACO_Y = 48;
+/** Altura aproximada de um bloco no desenho: cabeçalho, balão de texto (até 8 linhas) e saídas. */
+export function alturaNo(no: NoFluxo): number {
+  const texto = (no.dados.texto ?? "").trim();
+  // ~34 caracteres por linha no balão; cada linha ~16px.
+  const linhas = texto ? Math.min(8, texto.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 34)), 0)) : 0;
+  const balao = linhas ? 18 + 16 * linhas : 0;
+  const corpo: Record<TipoNo, number> = {
+    inicio: 64, mensagem: balao || 34, menu: balao || 34, pergunta: (balao || 34) + 36,
+    condicao: 40, etapa: 32, atendente: balao + 36, fim: balao + 30,
+  };
+  const saidas = no.tipo === "menu" ? 34 * (no.dados.opcoes?.length ?? 0) + 30
+    : no.tipo === "condicao" ? 56 : ["atendente", "fim"].includes(no.tipo) ? 4 : 34;
+  return 56 + corpo[no.tipo] + saidas;
+}
 
 /** Arruma os blocos em colunas, da esquerda para a direita, seguindo as ligações a partir do Início. */
 export function organizar(f: Fluxo): Fluxo {
@@ -436,3 +448,6 @@ export const MODELOS_EXEMPLO: ModeloExemplo[] = [
     criar: () => ({ nos: [{ id: "inicio", tipo: "inicio", x: 0, y: 0, dados: {} }], ligacoes: [] }),
   },
 ];
+
+/** Endereço do editor em tela cheia de um fluxo. */
+export const rotaDoFluxo = (id: string) => `/conversas/robo/fluxo/${id}`;

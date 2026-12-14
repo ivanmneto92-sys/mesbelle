@@ -40,6 +40,22 @@ export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPa
   const [agendar, setAgendar] = useState<{ tipo: TipoAgendamento; inicial: Date } | null>(null);
 
   if (!leadId) {
+    // O cadastro abre aqui mesmo, na coluna lateral (sem pop-up), para dar
+    // para copiar nome, e-mail e dados do evento da conversa.
+    if (criarAberto) {
+      return (
+        <NewLeadModal
+          open
+          embutido
+          onClose={() => setCriarAberto(false)}
+          inicial={{ nome: nomeContato ?? "", telefone: formatarTelefone(telefone) }}
+          onSave={async (dados) => {
+            await criarLead(conversaId, dados);
+            return null;
+          }}
+        />
+      );
+    }
     return (
       <div className="flex flex-col items-center gap-3 p-6 text-center text-sm text-muted-foreground">
         <FotoContato path={fotoPath} nome={nomeContato || "Contato"} className="h-16 w-16" />
@@ -48,15 +64,6 @@ export function ClientePanel({ leadId, conversaId, nomeContato, telefone, fotoPa
         <Button onClick={() => setCriarAberto(true)}>
           <UserPlus className="mr-1.5 h-4 w-4" /> Criar lead
         </Button>
-        <NewLeadModal
-          open={criarAberto}
-          onClose={() => setCriarAberto(false)}
-          inicial={{ nome: nomeContato ?? "", telefone: formatarTelefone(telefone) }}
-          onSave={async (dados) => {
-            await criarLead(conversaId, dados);
-            return null;
-          }}
-        />
       </div>
     );
   }

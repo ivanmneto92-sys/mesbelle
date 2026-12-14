@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDashboard } from "@/hooks/useDashboard";
+import { useMetaAds } from "@/hooks/useMetaAds";
 import { useDateRange, getPreset } from "@/hooks/useDateRange";
 import { DateRangePicker } from "@/components/common/DateRangePicker";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +42,20 @@ const Dashboard = () => {
   // mês inteiro acumulado (que era o padrão herdado do hook).
   const { range, setRange } = useDateRange(getPreset("hoje"));
   const { kpis, loading } = useDashboard(range);
+  // Custo por agendamento = gasto de tráfego (Meta Ads) do período ÷ agendamentos.
+  // A API do Meta só é liberada para admin.
+  const ehAdmin = user?.role === "admin";
+  const trafego = useMetaAds(range, ehAdmin);
+  const gastoTrafego = trafego.data?.totais.gasto;
+  const custoAgendamento = !ehAdmin
+    ? { value: "—", hint: "Só o admin vê o gasto de tráfego" }
+    : trafego.isLoading
+      ? { value: "…", hint: "Buscando o gasto no Meta Ads" }
+      : gastoTrafego == null
+        ? { value: "—", hint: "Não deu para ler o Meta Ads" }
+        : kpis.agendamentos > 0
+          ? { value: fmtBRL(gastoTrafego / kpis.agendamentos), hint: `Tráfego ${fmtBRL(gastoTrafego)} ÷ ${kpis.agendamentos} agendamento(s)` }
+          : { value: "—", hint: `Tráfego ${fmtBRL(gastoTrafego)} · sem agendamentos no período` };
   const firstName = user?.name?.split(" ")[0] ?? "bem-vinda";
   const [agendamentosAbertos, setAgendamentosAbertos] = useState(false);
   const [leadsAbertos, setLeadsAbertos] = useState(false);
@@ -72,7 +87,7 @@ const Dashboard = () => {
     { eyebrow: "Aluguéis", value: String(kpis.alugueis), icon: Package, accent: "warning" as const },
     { eyebrow: "Ticket Médio", value: fmtBRL(kpis.ticketMedio), icon: Ticket, accent: "primary" as const },
     { eyebrow: "Conversão por Agendamento", value: fmtPct(kpis.conversaoPorAgendamento), icon: Percent, accent: "success" as const },
-    { eyebrow: "Custo por Agendamento", value: fmtBRL(kpis.custoPorAgendamento), icon: Target, accent: "warning" as const },
+    { eyebrow: "Custo por Agendamento", value: custoAgendamento.value, hint: custoAgendamento.hint, icon: Target, accent: "warning" as const },
     { eyebrow: "Custo de Aquisição", value: fmtBRL(kpis.custoDeAquisicao), icon: Wallet, accent: "warning" as const },
   ];
 

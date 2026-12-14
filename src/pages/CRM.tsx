@@ -114,6 +114,7 @@ const CRM = () => {
             leads={leadsNoPeriodo}
             onClienteClick={handleLeadClick}
             getMedidas={getMedidas}
+            onExcluirLead={isAdmin ? excluirLead : undefined}
           />
         </TabsContent>
 

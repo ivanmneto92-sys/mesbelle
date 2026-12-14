@@ -5,14 +5,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Search, Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BotaoExcluirLead } from "./BotaoExcluirLead";
 
 interface BaseClientesTabProps {
   leads: Lead[];
   onClienteClick: (lead: Lead) => void;
   getMedidas: (leadId: string) => MedidasCliente | undefined;
+  /** Só é passado para admin: mostra a lixeira em cada linha. */
+  onExcluirLead?: (leadId: string) => Promise<boolean>;
 }
 
-export function BaseClientesTab({ leads, onClienteClick, getMedidas }: BaseClientesTabProps) {
+export function BaseClientesTab({ leads, onClienteClick, getMedidas, onExcluirLead }: BaseClientesTabProps) {
   const [search, setSearch] = useState("");
   const [filtroEvento, setFiltroEvento] = useState("todos");
 
@@ -61,6 +64,7 @@ export function BaseClientesTab({ leads, onClienteClick, getMedidas }: BaseClien
               <TableHead>Evento</TableHead>
               <TableHead>Data Evento</TableHead>
               <TableHead>Status</TableHead>
+              {onExcluirLead && <TableHead className="w-12" />}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -84,11 +88,16 @@ export function BaseClientesTab({ leads, onClienteClick, getMedidas }: BaseClien
                     {lead.enviadoComercial ? "No Comercial" : lead.statusFunil.replace("_", " ")}
                   </Badge>
                 </TableCell>
+                {onExcluirLead && (
+                  <TableCell className="text-right">
+                    <BotaoExcluirLead lead={lead} onExcluir={onExcluirLead} />
+                  </TableCell>
+                )}
               </TableRow>
             ))}
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                <TableCell colSpan={onExcluirLead ? 7 : 6} className="text-center text-muted-foreground py-8">
                   Nenhum cliente encontrado
                 </TableCell>
               </TableRow>

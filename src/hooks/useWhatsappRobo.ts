@@ -100,3 +100,12 @@ export function useRoboAcoes() {
 
 /** Lista numerada que o robô manda (igual à do banco: "1 - Título"). */
 export const listaDeOpcoes = (opcoes: OpcaoRobo[]) => opcoes.map((o, i) => `${i + 1} - ${o.titulo.trim()}`).join("\n");
+
+/** Mesma regra do banco (whatsapp_robo_no_expediente), no fuso de São Paulo. */
+export function noExpediente(cfg: Pick<ConfigRobo, "expediente_dias" | "expediente_inicio" | "expediente_fim">): boolean {
+  const partes = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })
+    .formatToParts(new Date());
+  const dia = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(partes.find((p) => p.type === "weekday")?.value ?? "") + 1;
+  const hora = `${partes.find((p) => p.type === "hour")?.value}:${partes.find((p) => p.type === "minute")?.value}`;
+  return cfg.expediente_dias.includes(dia) && hora >= cfg.expediente_inicio.slice(0, 5) && hora < cfg.expediente_fim.slice(0, 5);
+}

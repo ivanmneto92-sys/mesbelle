@@ -11,6 +11,7 @@ import { MessageCircle, Save, User, Ruler, FileText, History, CalendarClock, X, 
 import { toast } from "sonner";
 import { useVerificarCliente } from "@/hooks/useVerificarCliente";
 import { AvisoClienteExistente } from "./AvisoClienteExistente";
+import { confirmarExclusaoLead } from "./BotaoExcluirLead";
 
 interface ClienteDetailPanelProps {
   lead: Lead | null;
@@ -111,7 +112,7 @@ export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead,
 
   const handleExcluir = async () => {
     if (!onExcluirLead) return;
-    if (!confirm(`Excluir o cadastro de ${lead.nome}? Somem junto as medidas, negociações em aberto e contratos não assinados. Os agendamentos ficam na agenda, sem cliente ligada. Não dá para desfazer.`)) return;
+    if (!confirmarExclusaoLead(lead.nome)) return;
     setExcluindo(true);
     const ok = await onExcluirLead(lead.id);
     setExcluindo(false);

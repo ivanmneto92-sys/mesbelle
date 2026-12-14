@@ -13,6 +13,7 @@ import { DateRangePicker } from "@/components/common/DateRangePicker";
 import { Lead, CrmFunnelStatus, CRM_KANBAN_COLUMNS } from "@/types/comercial";
 import { NewLeadModal } from "@/components/crm/NewLeadModal";
 import { useAuth } from "@/contexts/AuthContext";
+import { BotaoExcluirLead } from "@/components/crm/BotaoExcluirLead";
 import { ClienteDetailPanel } from "@/components/crm/ClienteDetailPanel";
 
 const MarketingLeads = () => {
@@ -105,12 +106,13 @@ const MarketingLeads = () => {
                 <TableHead>Vendedor</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Criado em</TableHead>
+                {isAdmin && <TableHead className="w-12" />}
               </TableRow>
             </TableHeader>
             <TableBody>
               {leadsFiltrados.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-sm text-muted-foreground py-10">
+                  <TableCell colSpan={isAdmin ? 8 : 7} className="text-center text-sm text-muted-foreground py-10">
                     Nenhum lead no período/filtro selecionado.
                   </TableCell>
                 </TableRow>
@@ -132,6 +134,11 @@ const MarketingLeads = () => {
                         {meta && <Badge className={`${meta.colorClass} border font-medium text-xs`}>{meta.title}</Badge>}
                       </TableCell>
                       <TableCell>{new Date(l.criadoEm + "T00:00:00").toLocaleDateString("pt-BR")}</TableCell>
+                      {isAdmin && (
+                        <TableCell className="text-right">
+                          <BotaoExcluirLead lead={l} onExcluir={excluirLead} />
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })

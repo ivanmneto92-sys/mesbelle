@@ -389,20 +389,20 @@ export function NovoAgendamentoDialog({
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Selecionar um lead preenche nome, e-mail e telefone abaixo. Para outra pessoa, use Novo cliente.
+              Selecionar um lead preenche nome, e-mail e telefone abaixo. Também dá pra preencher manualmente para um cliente avulso.
             </p>
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button type="button" variant={leadId ? "outline" : "default"} onClick={handleNovoCliente} disabled={pending}>
-                <UserPlus className="mr-1.5 h-4 w-4" /> Novo cliente
+              <Button type="button" onClick={handleNovoCliente} disabled={pending}>
+                <UserPlus className="mr-1.5 h-4 w-4" /> Novo Cliente
               </Button>
               <Button
                 type="button"
-                variant={editandoLead ? "default" : "outline"}
+                variant="outline"
                 onClick={() => (editandoLead ? cancelarEdicaoLead() : setEditandoLead(true))}
                 disabled={!leadId || pending}
                 title={leadId ? undefined : "Escolha uma cliente cadastrada para editar os dados dela"}
               >
-                <Pencil className="mr-1.5 h-4 w-4" /> {editandoLead ? "Cancelar edição" : "Editar dados"}
+                <Pencil className="mr-1.5 h-4 w-4" /> {editandoLead ? "Cancelar Edição" : "Editar Dados"}
               </Button>
             </div>
           </div>
@@ -482,12 +482,6 @@ export function NovoAgendamentoDialog({
             </div>
           </div>
 
-          {editandoLead && (
-            <Button type="button" className="w-full" onClick={() => void salvarDadosLead()} disabled={pending || !cliente.trim() || !telefone.trim()}>
-              {atualizarLead.isPending ? "Salvando..." : "Salvar alteração"}
-            </Button>
-          )}
-
           <AvisoClienteExistente
             existentes={clientesExistentes}
             rotuloAcao="Usar este cadastro"
@@ -549,6 +543,13 @@ export function NovoAgendamentoDialog({
             <Label>Observações</Label>
             <Textarea rows={2} placeholder="Detalhes adicionais..." value={obs} onChange={(e) => setObs(capitalizarPrimeiraLetra(e.target.value))} />
           </div>
+
+          {/* Igual ao desenho: o botão de salvar os dados da cliente fica no fim do formulário. */}
+          {editandoLead && (
+            <Button type="button" className="w-full" onClick={() => void salvarDadosLead()} disabled={pending || !cliente.trim() || !telefone.trim()}>
+              {atualizarLead.isPending ? "Salvando..." : "Salvar Alteração"}
+            </Button>
+          )}
         </div>
   );
   const botoes = (

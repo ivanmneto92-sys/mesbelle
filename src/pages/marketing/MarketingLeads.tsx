@@ -12,10 +12,13 @@ import { useDateRange } from "@/hooks/useDateRange";
 import { DateRangePicker } from "@/components/common/DateRangePicker";
 import { Lead, CrmFunnelStatus, CRM_KANBAN_COLUMNS } from "@/types/comercial";
 import { NewLeadModal } from "@/components/crm/NewLeadModal";
+import { useAuth } from "@/contexts/AuthContext";
 import { ClienteDetailPanel } from "@/components/crm/ClienteDetailPanel";
 
 const MarketingLeads = () => {
-  const { leads, addLead, updateLead, updateMedidas, getMedidas } = useLeads();
+  const { leads, addLead, updateLead, excluirLead, updateMedidas, getMedidas } = useLeads();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const { range, setRange } = useDateRange();
 
   const [statusFiltro, setStatusFiltro] = useState<CrmFunnelStatus | "todos">("todos");
@@ -145,6 +148,7 @@ const MarketingLeads = () => {
           onClose={() => setDetailOpen(false)}
           onUpdateLead={updateLead}
           onUpdateMedidas={updateMedidas}
+          onExcluirLead={isAdmin ? excluirLead : undefined}
         />
       </div>
     </>

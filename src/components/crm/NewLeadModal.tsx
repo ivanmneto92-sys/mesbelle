@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { X } from "lucide-react";
 import { leadSchema, firstZodError } from "@/lib/schemas";
 import { useAuth } from "@/contexts/AuthContext";
 import { capitalizarPrimeiraLetra } from "@/lib/formatters";
@@ -21,6 +22,8 @@ interface NewLeadModalProps {
   onAbrirExistente?: (leadId: string) => void;
   /** Dados já conhecidos (ex.: nome e telefone vindos de uma conversa do WhatsApp). */
   inicial?: { nome?: string; telefone?: string };
+  /** Mostra o formulário direto na tela (ex.: coluna lateral do WhatsApp), sem pop-up por cima. */
+  embutido?: boolean;
 }
 
 const tiposEvento = ["Casamento", "Formatura", "Gala", "Debutante", "Festa", "Outro"];
@@ -30,7 +33,7 @@ const formInicial = (vendedorResponsavel: string) => ({
   tipoEvento: "", dataEvento: "", notasInternas: "", vendedorResponsavel,
 });
 
-export function NewLeadModal({ open, onClose, onSave, onAbrirExistente, inicial }: NewLeadModalProps) {
+export function NewLeadModal({ open, onClose, onSave, onAbrirExistente, inicial, embutido }: NewLeadModalProps) {
   const { user } = useAuth();
   // "Vendedor responsável" é preenchido com quem está logado no momento do
   // cadastro — antes vinha fixo como "Juliana Costa" (nome de exemplo dos
@@ -75,13 +78,7 @@ export function NewLeadModal({ open, onClose, onSave, onAbrirExistente, inicial 
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle className="font-serif">Novo Lead / Cliente</DialogTitle>
-          <DialogDescription>Preencha os dados do novo lead para iniciar o atendimento.</DialogDescription>
-        </DialogHeader>
+  const formulario = (
         <div className="grid gap-3 mt-2">
           <div>
             <Label>Nome *</Label>
@@ -126,6 +123,34 @@ export function NewLeadModal({ open, onClose, onSave, onAbrirExistente, inicial 
           </div>
           <Button onClick={handleSave} disabled={bloqueantes.length > 0}>Cadastrar Lead</Button>
         </div>
+  );
+
+  if (embutido) {
+    if (!open) return null;
+    return (
+      <div className="flex flex-col">
+        <div className="flex items-center justify-between gap-2 border-b p-4">
+          <div>
+            <h3 className="font-serif text-base font-semibold">Novo Lead / Cliente</h3>
+            <p className="text-xs text-muted-foreground">Preencha os dados do novo lead para iniciar o atendimento.</p>
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fechar">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="p-4">{formulario}</div>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-serif">Novo Lead / Cliente</DialogTitle>
+          <DialogDescription>Preencha os dados do novo lead para iniciar o atendimento.</DialogDescription>
+        </DialogHeader>
+        {formulario}
       </DialogContent>
     </Dialog>
   );

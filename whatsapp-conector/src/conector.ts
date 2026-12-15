@@ -69,6 +69,7 @@ export function paraServidor(e: Entrada): MensagemParaServidor {
     ...(e.alvo ? { alvo: e.alvo } : {}),
     ...(e.historico ? { historico: true } : {}),
     ...(e.tipo === "midia" && e.midia ? { midia: { ...e.midia, path: null } } : {}),
+    ...(e.anuncio ? { anuncio: e.anuncio } : {}),
   };
 }
 

@@ -1,5 +1,6 @@
 // Fala com a função whatsapp-sync do Supabase (só o segredo; o conector não tem chave do banco).
 import type { MidiaInfo } from "./midia";
+import type { Anuncio } from "./anuncio";
 
 export interface MensagemParaServidor {
   mid: string;
@@ -15,6 +16,8 @@ export interface MensagemParaServidor {
   historico?: boolean;
   /** só em tipo "midia"; path = onde o arquivo foi guardado no bucket (null = sem arquivo) */
   midia?: MidiaInfo & { path?: string | null };
+  /** cartão do anúncio do Meta que trouxe a cliente */
+  anuncio?: Anuncio;
 }
 /** Onde ouvir o aviso em tempo real de "há envio na fila" (o servidor informa no sinal). */
 export interface CanalAviso { url: string; chave: string; topico: string }

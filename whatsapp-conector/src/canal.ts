@@ -11,6 +11,7 @@ import { log, logErro, mascarar } from "./log";
 import { paraVoz } from "./audio";
 import { MIDIA_MAX_BYTES, ehMensagemDeVoz, formaDeEnvio, mimeSeguro, nomeDaMidia, precisaConverter, type MidiaInfo, type TipoMidia } from "./midia";
 import { digitosDoEndereco } from "./telefone";
+import { lerAnuncio, type Anuncio } from "./anuncio";
 import { versaoDoWhatsapp } from "./versao";
 
 export type EstadoConexao = "desconectado" | "aguardando_pareamento" | "conectado";
@@ -27,6 +28,8 @@ export interface Entrada {
   alvo?: string;
   /** só em tipo "midia" */
   midia?: MidiaInfo;
+  /** cartão do anúncio/post quando a cliente chegou por um anúncio do Meta */
+  anuncio?: Anuncio;
   /** baixa o arquivo do WhatsApp (só existe se o arquivo pode ser guardado) */
   baixar?: () => Promise<Buffer>;
   /** veio do histórico entregue no pareamento (não conta como "não lida" nem avisa ninguém) */
@@ -83,13 +86,20 @@ const MIDIAS: Array<{ chave: string; tipo: TipoMidia; baixavel: boolean }> = [
 
 const PADRAO_MIME: Record<string, string> = { imagem: "image/jpeg", video: "video/mp4", audio: "audio/ogg", figurinha: "image/webp" };
 
-export interface Conteudo { tipo: "texto" | "midia" | "apagada"; texto: string; midia?: MidiaInfo; baixavel?: boolean; alvo?: string }
+export interface Conteudo { tipo: "texto" | "midia" | "apagada"; texto: string; midia?: MidiaInfo; baixavel?: boolean; alvo?: string; anuncio?: Anuncio }
 
 /** Tipo REVOKE da protocolMessage: "apagar para todos". */
 const REVOGAR = 0;
 
 export function lerConteudo(message: proto.IMessage | null | undefined): Conteudo | null {
   const c = normalizeMessageContent(message);
+  const r = lerConteudoSemAnuncio(c);
+  if (!r || r.tipo === "apagada") return r;
+  const anuncio = lerAnuncio(c);
+  return anuncio ? { ...r, anuncio } : r;
+}
+
+function lerConteudoSemAnuncio(c: proto.IMessage | undefined): Conteudo | null {
   if (!c) return null;
   const protocolo = c.protocolMessage;
   if (protocolo) {
@@ -357,6 +367,7 @@ export class CanalBaileys implements CanalWa {
       ...(conteudo.alvo ? { alvo: conteudo.alvo } : {}),
       ...(historico ? { historico: true } : {}),
       ...(midia ? { midia } : {}),
+      ...(conteudo.anuncio ? { anuncio: conteudo.anuncio } : {}),
       ...(podeBaixar ? {
         baixar: async () => (await downloadMediaMessage(m, "buffer", {}, {
           logger: pino({ level: "silent" }), reuploadRequest: sock!.updateMediaMessage,

@@ -103,7 +103,7 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
         )}
       </div>
 
-      <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[320px_1fr] lg:grid-cols-[360px_1fr]">
+      <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[360px_minmax(0,1fr)]">
         <aside className={`flex-col border-r min-h-0 ${atual ? "hidden md:flex" : "flex"}`}>
           <div className="border-b border-[#E9EDEF] bg-white p-2">
             <div className="relative">
@@ -152,7 +152,7 @@ export function ConversasTab({ abrirLeadId, onLeadAberto }: Props) {
           </ul>
         </aside>
 
-        <section className={`relative min-h-0 ${atual ? "flex" : "hidden md:flex"}`}>
+        <section className={`relative min-h-0 min-w-0 overflow-hidden ${atual ? "flex" : "hidden md:flex"}`}>
           {atual ? (
             <Conversa
               key={atual.id}
@@ -408,7 +408,7 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
           Em telas largas ocupa uma coluna; nas menores fica por cima da lateral
           direita, mas sem escurecer nem bloquear a conversa. */}
       {clienteAberto && (
-        <aside className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l bg-background shadow-xl sm:w-[24rem] xl:static xl:z-auto xl:shadow-none">
+        <aside className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l bg-background shadow-xl sm:w-[24rem] xl:static xl:z-auto xl:w-[22rem] xl:shrink-0 xl:shadow-none 2xl:w-[24rem]">
           <div className="flex items-center justify-between border-b px-4 py-3">
             <h2 className="text-base font-semibold">Cliente</h2>
             <Button variant="ghost" size="icon" onClick={() => setClienteAberto(false)} aria-label="Fechar painel do cliente">

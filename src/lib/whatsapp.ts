@@ -38,6 +38,22 @@ export interface ConversaWhatsapp {
   lead?: { nome?: string | null; status_funil: string } | null;
 }
 
+/** Cartão do anúncio/post do Meta que trouxe a cliente (Clique para WhatsApp). */
+export interface AnuncioWhatsapp {
+  origem: string | null;
+  titulo: string | null;
+  texto: string | null;
+  link: string | null;
+  midia: "imagem" | "video" | null;
+  /** data:image/...;base64 — não expira */
+  miniatura: string | null;
+  /** imagem grande no CDN do Meta (pode expirar) */
+  imagem_url: string | null;
+  id_anuncio: string | null;
+  app: string | null;
+  ctwa_clid: string | null;
+}
+
 export interface MensagemWhatsapp {
   id: number;
   conversa_id: string;
@@ -51,6 +67,8 @@ export interface MensagemWhatsapp {
   midia_nome: string | null;
   midia_mime: string | null;
   midia_tamanho: number | null;
+  /** cliente chegou por anúncio do Meta: dados do cartão */
+  anuncio?: AnuncioWhatsapp | null;
   /** "enviando" = o conector ainda não entregou ao WhatsApp; "falhou" = não saiu (ver erro_envio); null = ok */
   status_envio: "enviando" | "falhou" | null;
   erro_envio: string | null;

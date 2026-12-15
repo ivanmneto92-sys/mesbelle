@@ -15,6 +15,7 @@ import {
 } from "@/hooks/useWhatsapp";
 import { ACEITA_ARQUIVOS, conexaoViva, estadoDoEnvio, horaCurta, nomeDaConversa, tamanhoLegivel, validarArquivo } from "@/lib/whatsapp";
 import { MidiaMensagem } from "./MidiaMensagem";
+import { CartaoAnuncio } from "./CartaoAnuncio";
 import { FotoContato } from "./FotoContato";
 import { EmojiPicker } from "./EmojiPicker";
 import { GravadorAudio } from "./GravadorAudio";
@@ -319,6 +320,7 @@ function Conversa({ conversa, sinal, podeEnviar, onVoltar }: {
                     </span>
                   ) : (
                     <>
+                      {m.anuncio && <CartaoAnuncio anuncio={m.anuncio} />}
                       {m.tipo === "midia" && <MidiaMensagem m={m} />}
                       {m.texto && <span className={m.tipo === "midia" ? "block mt-1" : undefined}>{m.texto}</span>}
                     </>

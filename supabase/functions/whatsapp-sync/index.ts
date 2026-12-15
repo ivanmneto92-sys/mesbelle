@@ -62,6 +62,14 @@ interface MensagemEntrada {
   midia?: MidiaEntrada;
   /** só em tipo "apagada": id da mensagem que foi apagada */
   alvo?: string;
+  /** cartão do anúncio do Meta que trouxe a cliente */
+  anuncio?: AnuncioEntrada;
+}
+
+interface AnuncioEntrada {
+  origem: string | null; titulo: string | null; texto: string | null; link: string | null;
+  midia: "imagem" | "video" | null; miniatura: string | null; imagem_url: string | null;
+  id_anuncio: string | null; app: string | null; ctwa_clid: string | null;
 }
 
 const textoOk = (v: unknown, max: number) => typeof v === "string" ? v.slice(0, max) : "";
@@ -84,6 +92,26 @@ function validarMidia(v: unknown): MidiaEntrada | undefined {
   };
 }
 
+const linkOk = (v: unknown) => {
+  const t = textoOk(v, 1000).trim();
+  return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : null;
+};
+
+/** Cartão do anúncio: só campos conhecidos, links https e miniatura jpeg/png em base64 de até ~80 KB. */
+function validarAnuncio(v: unknown): AnuncioEntrada | undefined {
+  const x = v as Record<string, unknown> | null;
+  if (!x || typeof x !== "object") return undefined;
+  const t = (k: string, max: number) => textoOk(x[k], max).trim() || null;
+  const mini = textoOk(x.miniatura, 90_000);
+  const a: AnuncioEntrada = {
+    origem: t("origem", 30), titulo: t("titulo", 300), texto: t("texto", 1000), link: linkOk(x.link),
+    midia: x.midia === "imagem" || x.midia === "video" ? x.midia : null,
+    miniatura: /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(mini) ? mini : null,
+    imagem_url: linkOk(x.imagem_url), id_anuncio: t("id_anuncio", 64), app: t("app", 30), ctwa_clid: t("ctwa_clid", 300),
+  };
+  return a.titulo || a.texto || a.link || a.miniatura || a.imagem_url || a.id_anuncio ? a : undefined;
+}
+
 function validarMensagem(m: unknown): MensagemEntrada | null {
   const x = m as Record<string, unknown> | null;
   if (!x || typeof x.mid !== "string" || !x.mid || x.mid.length > 128) return null;
@@ -99,6 +127,7 @@ function validarMensagem(m: unknown): MensagemEntrada | null {
     };
   }
   const midia = x.tipo === "midia" ? validarMidia(x.midia) : undefined;
+  const anuncio = validarAnuncio(x.anuncio);
   return {
     mid: x.mid,
     telefone: x.telefone.replace(/\D/g, ""),
@@ -109,6 +138,7 @@ function validarMensagem(m: unknown): MensagemEntrada | null {
     enviada_em: quando.toISOString(),
     ...(x.historico === true ? { historico: true } : {}),
     ...(midia ? { midia } : {}),
+    ...(anuncio ? { anuncio } : {}),
   };
 }
 
@@ -144,7 +174,7 @@ async function chavesLiberadas(supabase: Supa): Promise<string[]> {
 /** Acha ou cria a conversa (e o lead) de uma mensagem. */
 async function garantirConversa(
   supabase: Supa,
-  m: { telefone: string; nome?: string; autor: "cliente" | "loja"; historico?: boolean },
+  m: { telefone: string; nome?: string; autor: "cliente" | "loja"; historico?: boolean; anuncio?: AnuncioEntrada },
 ): Promise<string | null> {
   const chave = chaveTelefone(m.telefone)!;
   const { data: existente } = await supabase.from("whatsapp_conversas")
@@ -163,7 +193,9 @@ async function garantirConversa(
       nome: m.nome?.trim() || `WhatsApp ${m.telefone}`,
       telefone: m.telefone,
       status_funil: "novo_lead",
-      notas_internas: "Origem: WhatsApp (entrou sozinho pela primeira mensagem)",
+      notas_internas: m.anuncio
+        ? `Origem: Anúncio do Meta no WhatsApp${m.anuncio.titulo ? ` — "${m.anuncio.titulo}"` : ""}${m.anuncio.link ? `\n${m.anuncio.link}` : ""}`
+        : "Origem: WhatsApp (entrou sozinho pela primeira mensagem)",
     }).select("id").single();
     if (novo) {
       leadId = novo.id as string;
@@ -348,6 +380,7 @@ Deno.serve(async (req) => {
             return {
               conversa_id: conversaId, mid: m.mid, autor: m.autor, tipo: m.tipo,
               texto: m.texto, enviada_em: m.enviada_em,
+              ...(m.anuncio ? { anuncio: m.anuncio } : {}),
               ...(midia ? {
                 midia_tipo: midia.tipo, midia_path: midia.path, midia_nome: midia.nome,
                 midia_mime: midia.mime, midia_tamanho: midia.tamanho,

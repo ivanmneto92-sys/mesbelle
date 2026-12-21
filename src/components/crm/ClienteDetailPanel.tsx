@@ -41,7 +41,7 @@ export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead,
 
   useEffect(() => {
     if (lead) {
-      setEditData({ nome: lead.nome, telefone: lead.telefone, email: lead.email, cpf: lead.cpf, endereco: lead.endereco });
+      setEditData({ nome: lead.nome, telefone: lead.telefone, email: lead.email, cpf: lead.cpf, endereco: lead.endereco, dataEvento: lead.dataEvento || "" });
       setNotas(lead.notasInternas || "");
       setProvaDataLocal(lead.provaData || "");
       setProvaHoraLocal(lead.provaHora || "");
@@ -191,7 +191,7 @@ export function ClienteDetailPanel({ lead, medidas, open, onClose, onUpdateLead,
               </div>
               <div>
                 <Label className="text-xs">Data do Evento</Label>
-                <Input value={lead.dataEvento} disabled className="bg-muted" />
+                <Input type="date" value={editData.dataEvento || ""} onChange={(e) => setEditData({ ...editData, dataEvento: e.target.value })} />
               </div>
             </div>
             <AvisoClienteExistente existentes={existentes} onAbrir={onAbrirLead} />
